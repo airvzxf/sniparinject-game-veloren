@@ -284,6 +284,17 @@ fn leaves_the_town_alone() {
 }
 
 #[test]
+fn hunts_the_sheep() {
+    let bot = &mut Bot::default();
+    land(bot);
+    server(bot, &ServerGeneral::SetPlayerEntity(uid(1)));
+    server(bot, &creature(1, 0.0, Alignment::Npc));
+    let sheep = small(quadruped_small::Species::Sheep);
+    server(bot, &animal(2, Vec3::unit_x(), sheep, Alignment::Wild));
+    assert_eq!(attacks(bot), Some(uid(2)));
+}
+
+#[test]
 fn hunts_after_the_server_deletes_the_player() {
     let bot = &mut Bot::default();
     land(bot);
