@@ -12,7 +12,7 @@ publish = false
 [dependencies]
 common = { package = "veloren-common", git = "https://gitlab.com/airvzxf/veloren-nemesis.git", rev = "3b8355bb12b3204325d92210e9ebab936298b17e", features = ["no-assets"] }
 common-net = { package = "veloren-common-net", git = "https://gitlab.com/airvzxf/veloren-nemesis.git", rev = "3b8355bb12b3204325d92210e9ebab936298b17e" }
-network-protocol = { package = "veloren-network-protocol", git = "https://gitlab.com/airvzxf/veloren-nemesis.git", rev = "3b8355bb12b3204325d92210e9ebab936298b17e", default-features = false }
+network-protocol = { package = "veloren-network-protocol", git = "https://gitlab.com/airvzxf/veloren-nemesis.git", rev = "3b8355bb12b3204325d92210e9ebab936298b17e", default-features = false, features = ["metrics"] }
 async-trait = "0.1"
 bincode = { version = "2", features = ["serde"] }
 bytes = "1"
