@@ -19,6 +19,7 @@ bytes = "1"
 lz-fear = "0.2"
 serde = "1"
 tokio = { version = "1.44", features = ["io-util", "macros", "net", "rt-multi-thread", "sync"] }
+vek = { version = "0.17", default-features = false }
 
 [dev-dependencies]
 network = { package = "veloren-network", git = "https://gitlab.com/airvzxf/veloren-nemesis.git", rev = "3b8355bb12b3204325d92210e9ebab936298b17e", default-features = false, features = ["compression", "quic"] }

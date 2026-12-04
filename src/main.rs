@@ -3,6 +3,7 @@
 
 use common::assets::ASSETS_PATH;
 use sniparinject_game_veloren::{
+    bot::Bot,
     chat::Chat,
     edit::{Order, Rules, say, show},
     messages::Messages,
@@ -12,8 +13,12 @@ use sniparinject_game_veloren::{
 use std::{
     env, io,
     process::ExitCode,
-    sync::{Arc, Mutex, PoisonError, RwLock},
+    sync::{
+        Arc, Mutex, PoisonError, RwLock,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
+    time::Instant,
 };
 use tokio::{
     net::{TcpListener, TcpStream},
@@ -28,6 +33,16 @@ const LINE: usize = 500;
 struct Control {
     rules: RwLock<Rules>,
     games: Mutex<Vec<Injector>>,
+    hunt: AtomicBool,
+}
+
+/// What the program does besides the chat.
+#[derive(Clone, Copy, Default)]
+struct Options {
+    /// Print every message.
+    all: bool,
+    /// Follow the game, to play when the user orders it.
+    bot: bool,
 }
 
 impl Control {
@@ -37,6 +52,8 @@ impl Control {
             Order::Show(text) => self.inject(&show(&text)),
             Order::Drop(text) => self.rule(text, None),
             Order::Change(old, new) => self.rule(old, Some(new)),
+            Order::Hunt => self.hunt.store(true, Ordering::Relaxed),
+            Order::Rest => self.hunt.store(false, Ordering::Relaxed),
         }
     }
 
@@ -65,22 +82,25 @@ impl Control {
 #[tokio::main]
 async fn main() -> ExitCode {
     let mut arguments: Vec<String> = env::args().skip(1).collect();
-    let all = arguments
-        .first()
-        .is_some_and(|argument| argument == "--all");
-    if all {
-        arguments.remove(0);
-    }
+    let mut options = Options::default();
+    arguments.retain(|argument| {
+        match argument.as_str() {
+            "--all" => options.all = true,
+            "--bot" => options.bot = true,
+            _ => return true,
+        }
+        false
+    });
     let [listen, server] = arguments.as_slice() else {
-        eprintln!("Usage: sniparinject-game-veloren [--all] LISTEN_ADDRESS SERVER_ADDRESS");
+        eprintln!("Usage: sniparinject-game-veloren [--all] [--bot] LISTEN_ADDRESS SERVER_ADDRESS");
         eprintln!("Example: sniparinject-game-veloren 127.0.0.1:14104 127.0.0.1:14004");
         return ExitCode::from(2);
     };
-    if all {
+    if options.all || options.bot {
         // Without the assets, this stops here and tells where it looked.
         eprintln!("Assets of the game: {}", ASSETS_PATH.display());
     }
-    match run(listen, server, all).await {
+    match run(listen, server, options).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -89,7 +109,7 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run(listen: &str, server: &str, all: bool) -> io::Result<()> {
+async fn run(listen: &str, server: &str, options: Options) -> io::Result<()> {
     let listener = TcpListener::bind(listen).await?;
     eprintln!("Connect the game to {listen}");
     let control = Arc::new(Control::default());
@@ -97,6 +117,7 @@ async fn run(listen: &str, server: &str, all: bool) -> io::Result<()> {
     thread::spawn(move || {
         for line in io::stdin().lines().map_while(Result::ok) {
             match Order::parse(&line) {
+                Ok(Order::Hunt) if !options.bot => eprintln!("To hunt, start with --bot"),
                 Ok(order) => orders.obey(order),
                 Err(error) => eprintln!("{error}"),
             }
@@ -108,7 +129,7 @@ async fn run(listen: &str, server: &str, all: bool) -> io::Result<()> {
         let control = Arc::clone(&control);
         tokio::spawn(async move {
             eprintln!("{address} connected");
-            if let Err(error) = connection(client, &server, all, &control).await {
+            if let Err(error) = connection(client, &server, options, &control).await {
                 eprintln!("{address}: {error}");
             }
             eprintln!("{address} disconnected");
@@ -119,7 +140,7 @@ async fn run(listen: &str, server: &str, all: bool) -> io::Result<()> {
 async fn connection(
     client: TcpStream,
     server: &str,
-    all: bool,
+    options: Options,
     control: &Control,
 ) -> io::Result<()> {
     let (tap, messages, injector) = tap();
@@ -127,15 +148,39 @@ async fn connection(
         .games
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .push(injector);
+        .push(injector.clone());
+    let bot = options.bot.then(|| Mutex::new(Bot::default()));
     let printer = tokio::spawn(async move {
-        if all {
+        if options.all {
             print_all(messages).await;
         } else {
             print_chat(messages).await;
         }
     });
-    let result = proxy(client, server, tap, |message| control.edit(message)).await;
+    let edit = |message: &Message| {
+        let Some(bot) = &bot else {
+            return control.edit(message);
+        };
+        let mut bot = bot.lock().unwrap_or_else(PoisonError::into_inner);
+        let hunt = control.hunt.load(Ordering::Relaxed);
+        match bot.play(message, hunt, Instant::now()) {
+            Ok(turn) => {
+                for message in turn.inject {
+                    // The proxy ends soon when this fails.
+                    let _ = injector.send(message);
+                }
+                match turn.action {
+                    Action::Keep => control.edit(message),
+                    action => action,
+                }
+            }
+            Err(error) => {
+                report(message, &error);
+                Action::Keep
+            }
+        }
+    };
+    let result = proxy(client, server, tap, edit).await;
     let _ = printer.await;
     result
 }

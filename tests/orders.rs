@@ -12,7 +12,16 @@ fn reads_the_orders() {
         order("change a cat => dog"),
         Some(Order::Change("a cat".to_owned(), "dog".to_owned()))
     );
-    for wrong in ["", "say", "hello", "change cat", "change => dog"] {
+    assert_eq!(order("hunt"), Some(Order::Hunt));
+    assert_eq!(order("rest"), Some(Order::Rest));
+    for wrong in [
+        "",
+        "hunt boars",
+        "say",
+        "hello",
+        "change cat",
+        "change => dog",
+    ] {
         assert_eq!(order(wrong), None, "{wrong}");
     }
 }
