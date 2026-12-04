@@ -77,11 +77,12 @@ of the game, enter the world and write these orders in the terminal:
 
 ```bash
 VELOREN_ASSETS=/path/to/veloren-nemesis/assets \
-  cargo run -- --bot 127.0.0.1:14104 127.0.0.1:14004
+  cargo run --release -- --bot 127.0.0.1:14104 127.0.0.1:14004
 ```
 
-The bot does not know the terrain: it jumps and goes around what stops it, and
-forgets the creatures that it cannot reach.
+The bot reads the terrain and finds its way like the creatures of the game. It
+forgets the creatures that it cannot reach. Without `--release` it is slow, and
+the game waits for it.
 
 ### Try it without the game
 

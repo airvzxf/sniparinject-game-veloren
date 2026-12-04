@@ -5,10 +5,11 @@ use common::{
         Alignment, Body, ControlAction, ControllerInputs, Health, InputKind, Ori, Pos, Vel,
         quadruped_small,
     },
+    terrain::{Block, BlockKind, TerrainChunk, TerrainChunkMeta},
     uid::Uid,
 };
 use common_net::{
-    msg::{ClientGeneral, EcsCompPacket, ServerGeneral},
+    msg::{ClientGeneral, CompressedData, EcsCompPacket, SerializedTerrainChunk, ServerGeneral},
     sync::{CompSyncPackage, EntityPackage},
 };
 use sniparinject_game_veloren::{
@@ -17,8 +18,11 @@ use sniparinject_game_veloren::{
     proxy::Action,
     wire::{Direction, Message, Stream},
 };
-use std::{num::NonZeroU64, time::Instant};
-use vek::Vec3;
+use std::{
+    num::NonZeroU64,
+    time::{Duration, Instant},
+};
+use vek::{Rgb, Vec2, Vec3};
 
 fn uid(number: u64) -> Uid {
     Uid(NonZeroU64::new(number).unwrap())
@@ -34,18 +38,26 @@ fn server(bot: &mut Bot, message: &ServerGeneral) {
     assert_eq!(turn.action, Action::Keep);
 }
 
-fn client(bot: &mut Bot, message: &ClientGeneral, hunt: bool) -> Turn {
+fn client(bot: &mut Bot, message: &ClientGeneral, hunt: bool, now: Instant) -> Turn {
     let message = Message {
         direction: Direction::ToServer,
         stream: Stream::InGame,
         data: encode(message),
     };
-    bot.play(&message, hunt, Instant::now()).unwrap()
+    bot.play(&message, hunt, now).unwrap()
 }
 
 fn tick(bot: &mut Bot, hunt: bool) -> (Option<ControllerInputs>, Vec<ClientGeneral>) {
+    tick_at(bot, hunt, Instant::now())
+}
+
+fn tick_at(
+    bot: &mut Bot,
+    hunt: bool,
+    now: Instant,
+) -> (Option<ControllerInputs>, Vec<ClientGeneral>) {
     let idle = ClientGeneral::ControllerInputs(Box::default());
-    let turn = client(bot, &idle, hunt);
+    let turn = client(bot, &idle, hunt, now);
     let inputs = match turn.action {
         Action::Change(data) => match decode(&data).unwrap() {
             ClientGeneral::ControllerInputs(inputs) => Some(*inputs),
@@ -73,9 +85,31 @@ fn creature(number: u64, x: f32, alignment: Alignment) -> ServerGeneral {
     })
 }
 
+fn walked(bot: &mut Bot, position: Vec3<f32>, velocity: Vec3<f32>) {
+    let mut moved = CompSyncPackage::<EcsCompPacket>::new();
+    moved.comp_modified(uid(1), Pos(position));
+    moved.comp_modified(uid(1), Vel(velocity));
+    server(bot, &ServerGeneral::CompSync(moved, 0));
+}
+
+const STONE: Block = Block::new(BlockKind::Rock, Rgb::new(0, 0, 0));
+
+/// Flat, with the ground at 0.
+fn land(bot: &mut Bot) {
+    let chunk = TerrainChunk::new(0, STONE, Block::empty(), TerrainChunkMeta::void());
+    for (x, y) in (-2..2).flat_map(|x| (-2..2).map(move |y| (x, y))) {
+        let update = ServerGeneral::TerrainChunkUpdate {
+            key: Vec2::new(x, y),
+            chunk: Ok(SerializedTerrainChunk::deflate(&chunk)),
+        };
+        server(bot, &update);
+    }
+}
+
 #[test]
 fn walks_to_the_prey_and_attacks_it() {
     let bot = &mut Bot::default();
+    land(bot);
     server(bot, &ServerGeneral::SetPlayerEntity(uid(1)));
     server(bot, &creature(1, 5.0, Alignment::Npc));
     server(bot, &creature(2, 6.0, Alignment::Npc));
@@ -86,26 +120,28 @@ fn walks_to_the_prey_and_attacks_it() {
         ori: Ori::default(),
         force_counter: 0,
     };
-    client(bot, &physics, false);
+    client(bot, &physics, false, Instant::now());
 
     // The player plays.
     let (inputs, sent) = tick(bot, false);
     assert!(inputs.is_none() && sent.is_empty());
 
     // The server moves the character to the wild one, not to the closest.
-    let (inputs, sent) = tick(bot, true);
-    assert!(inputs.unwrap().move_dir.x < -0.9);
+    let (_, sent) = tick(bot, true);
     assert!(matches!(
         sent[..],
         [ClientGeneral::RequestPlayerPhysics {
             server_authoritative: true
         }]
     ));
+    let moves = (0..100).find_map(|_| {
+        let inputs = tick(bot, true).0.unwrap();
+        (inputs.move_dir != Vec2::zero()).then_some(inputs.move_dir)
+    });
+    assert!(moves.unwrap().x < -0.9);
 
     // Next to it, it attacks.
-    let mut moved = CompSyncPackage::<EcsCompPacket>::new();
-    moved.comp_modified(uid(1), Pos(Vec3::new(-19.0, 0.0, 0.0)));
-    server(bot, &ServerGeneral::CompSync(moved, 0));
+    walked(bot, Vec3::new(-19.0, 0.0, 0.0), Vec3::zero());
     let (inputs, sent) = tick(bot, true);
     assert!(inputs.unwrap().move_dir.magnitude() < 0.1);
     assert!(matches!(
@@ -131,4 +167,54 @@ fn walks_to_the_prey_and_attacks_it() {
             }
         ]
     ));
+}
+
+/// A dead end, open to the player: the prey is behind it.
+fn wall(x: i32, y: i32) -> bool {
+    (x == -10 && y.abs() <= 6) || ((-10..-3).contains(&x) && y.abs() == 6)
+}
+
+#[test]
+fn goes_around_a_wall() {
+    let bot = &mut Bot::default();
+    land(bot);
+    let blocks = (-10..0)
+        .flat_map(|x| (-6..7).map(move |y| (x, y)))
+        .filter(|(x, y)| wall(*x, *y))
+        .flat_map(|(x, y)| (0..4).map(move |z| (Vec3::new(x, y, z), STONE)))
+        .collect();
+    let blocks = CompressedData::compress(&blocks, 1);
+    server(bot, &ServerGeneral::TerrainBlockUpdates(blocks));
+    server(bot, &ServerGeneral::SetPlayerEntity(uid(1)));
+    server(bot, &creature(1, 0.0, Alignment::Npc));
+    server(bot, &creature(2, -20.0, Alignment::Wild));
+
+    let start = Instant::now();
+    let mut position = Vec3::new(0.5, 0.5, 0.0);
+    for frame in 0..600 {
+        let now = start + Duration::from_millis(33) * frame;
+        let (inputs, sent) = tick_at(bot, true, now);
+        if sent.iter().any(|sent| {
+            matches!(
+                sent,
+                ClientGeneral::ControlAction(ControlAction::StartInput {
+                    input: InputKind::Primary,
+                    ..
+                })
+            )
+        }) {
+            return;
+        }
+        let velocity = Vec3::from(inputs.unwrap().move_dir) * 6.0;
+        // Like in the game, the walls only stop the way into them.
+        for step in [velocity.with_y(0.0), velocity.with_x(0.0)] {
+            let next = position + step * 0.033;
+            let block = next.map(f32::floor).as_::<i32>();
+            if !wall(block.x, block.y) {
+                position = next;
+            }
+        }
+        walked(bot, position, velocity);
+    }
+    panic!("stopped at {position}");
 }

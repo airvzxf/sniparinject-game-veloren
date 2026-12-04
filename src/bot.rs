@@ -7,12 +7,13 @@
 use crate::{
     messages::{GameMessage, Messages, decode, encode},
     proxy::Action,
+    terrain::{Step, Terrain, Walker, Way},
     wire::{Direction, Message, Stream},
 };
 use common::{
     comp::{
         Alignment, Body, ControlAction, ControlEvent, ControllerInputs, Health, InputKind,
-        InventoryEvent, Pos,
+        InventoryEvent, Pos, Vel,
     },
     uid::Uid,
     util::Dir,
@@ -41,20 +42,20 @@ const STRONG: f32 = 2.0;
 /// The distance to pick up an item. The server accepts a bit more.
 const PICK_UP: f32 = 4.0;
 
-/// Without getting closer or hurting the target: jump, and then forget it.
+/// The time between two jumps.
 const JUMP: Duration = Duration::from_secs(1);
-const FORGET: Duration = Duration::from_secs(14);
 
-/// In between, it goes around: to one side, straight again, and then to the
-/// other side for longer. Seconds without progress, and radians to turn.
-const DETOURS: [(f32, f32, f32); 2] = [(2.5, 5.0, 1.6), (7.0, 12.0, -1.6)];
+/// Without getting closer or hurting the target, forget it.
+const FORGET: Duration = Duration::from_secs(14);
 
 /// How long the bot holds the jump: the server ignores a shorter one.
 const HOLD: Duration = Duration::from_millis(200);
 
-/// Without prey, the bot walks. Every `STEP`, if it did not walk this many
-/// blocks, it jumps and turns this many radians.
-const STEP: Duration = Duration::from_secs(3);
+/// Without prey, the bot walks to a place this many blocks ahead. Every
+/// `STROLL` it chooses the next one and, if it did not walk `WALKED` blocks, it
+/// turns this many radians.
+const AHEAD: f32 = 32.0;
+const STROLL: Duration = Duration::from_secs(3);
 const WALKED: f32 = 5.0;
 const TURN: f32 = 2.0;
 
@@ -68,6 +69,7 @@ pub struct Turn {
 #[derive(Default)]
 struct Creature {
     position: Option<Vec3<f32>>,
+    velocity: Vec3<f32>,
     body: Option<Body>,
     health: Option<Health>,
     alignment: Option<Alignment>,
@@ -79,6 +81,7 @@ impl Creature {
     fn set(&mut self, component: EcsCompPacket) {
         match component {
             EcsCompPacket::Pos(Pos(position)) => self.position = Some(position),
+            EcsCompPacket::Vel(Vel(velocity)) => self.velocity = velocity,
             EcsCompPacket::Body(body) => self.body = Some(body),
             EcsCompPacket::Health(health) => self.health = Some(health),
             EcsCompPacket::Alignment(alignment) => self.alignment = Some(alignment),
@@ -99,6 +102,7 @@ struct Target {
     best: f32,
     since: Instant,
     attacking: bool,
+    way: Way,
 }
 
 /// The search for something to hunt.
@@ -106,6 +110,7 @@ struct Walk {
     heading: Vec2<f32>,
     from: Vec3<f32>,
     since: Instant,
+    way: Way,
 }
 
 #[derive(Default)]
@@ -113,6 +118,9 @@ pub struct Bot {
     messages: Messages,
     player: Option<Uid>,
     creatures: HashMap<Uid, Creature>,
+    terrain: Terrain,
+    /// How far the game sees, in chunks.
+    view_distance: Option<u32>,
     hunting: bool,
     target: Option<Target>,
     walk: Option<Walk>,
@@ -147,8 +155,7 @@ impl Bot {
             action: Action::Keep,
             inject: Vec::new(),
         };
-        // The terrain is large and the bot does not use it.
-        if matches!(message.stream, Stream::Terrain | Stream::Ping) {
+        if message.stream == Stream::Ping {
             return Ok(turn);
         }
         match self.messages.read(message)? {
@@ -157,6 +164,18 @@ impl Bot {
                 ClientGeneral::PlayerPhysics { pos, .. } if !self.hunting => {
                     if let Some(player) = self.player {
                         self.creatures.entry(player).or_default().position = Some(pos.0);
+                    }
+                }
+                ClientGeneral::Character(_, distances)
+                | ClientGeneral::Spectate(distances)
+                | ClientGeneral::SetViewDistance(distances) => {
+                    self.view_distance = Some(distances.terrain);
+                }
+                ClientGeneral::TerrainChunkRequest { .. } => {
+                    let player = self.player.and_then(|uid| self.creatures.get(&uid));
+                    let position = player.and_then(|player| player.position);
+                    if let (Some(position), Some(distance)) = (position, self.view_distance) {
+                        self.terrain.forget(position, distance);
                     }
                 }
                 // The game sends it all the time, so it is the clock of the bot.
@@ -220,7 +239,7 @@ impl Bot {
                     }
                 }
             }
-            _ => {}
+            message => self.terrain.learn(&message)?,
         }
         Ok(())
     }
@@ -231,8 +250,15 @@ impl Bot {
         let Some(player) = self.player.and_then(|uid| self.creatures.get(&uid)) else {
             return;
         };
-        let (Some(position), Some(health)) = (player.position, &player.health) else {
+        let (Some(position), Some(body), Some(health)) =
+            (player.position, player.body, &player.health)
+        else {
             return;
+        };
+        let walker = Walker {
+            position,
+            velocity: player.velocity,
+            body,
         };
         if health.is_dead || health.has_consumed_death_protection() {
             let event = if health.is_dead {
@@ -261,13 +287,14 @@ impl Bot {
                 best: f32::INFINITY,
                 since: now,
                 attacking: false,
+                way: Way::new(now),
             });
             if let Some(target) = &self.target {
                 eprintln!("Hunting {}", self.name(target.uid));
             }
         }
         let Some(uid) = self.target.as_ref().map(|target| target.uid) else {
-            self.search(position, inputs, send, now);
+            self.search(walker, inputs, send, now);
             return;
         };
         let (Some(distance), Some(prey)) =
@@ -276,7 +303,8 @@ impl Bot {
             return;
         };
         let left = distance + prey.health.as_ref().map_or(0.0, Health::current);
-        let way = prey.position.unwrap_or(position) - position;
+        let goal = prey.position.unwrap_or(position);
+        let way = goal - position;
         let near = way.xy().magnitude() < REACH + radius + prey.radius();
         let Some(target) = &mut self.target else {
             return;
@@ -302,42 +330,53 @@ impl Bot {
             }));
         }
         if !near {
-            let stuck = now - target.since;
-            inputs.move_dir = way.xy().try_normalized().unwrap_or_default();
-            if let Some(turn) = detour(stuck) {
-                inputs.move_dir.rotate_z(turn);
-            } else if stuck > JUMP {
-                self.jump(send, now);
-            }
+            let step = self.terrain.step(&mut target.way, walker, goal, now);
+            self.walk(step, inputs, send, now);
         }
     }
 
     fn search(
         &mut self,
-        position: Vec3<f32>,
+        walker: Walker,
         inputs: &mut ControllerInputs,
         send: &mut Vec<ClientGeneral>,
         now: Instant,
     ) {
-        let mut stuck = false;
-        let walk = self.walk.get_or_insert(Walk {
+        let position = walker.position;
+        let walk = self.walk.get_or_insert_with(|| Walk {
             heading: Vec2::unit_y(),
             from: position,
             since: now,
+            way: Way::new(now),
         });
-        if now - walk.since > STEP {
+        if now - walk.since > STROLL {
             if walk.from.distance(position) < WALKED {
                 walk.heading.rotate_z(TURN);
-                stuck = true;
             }
             walk.from = position;
             walk.since = now;
         }
-        inputs.move_dir = walk.heading;
         if let Some(look) = Dir::from_unnormalized(walk.heading.into()) {
             inputs.look_dir = look;
         }
-        if stuck {
+        let goal = walk.from + walk.heading * AHEAD;
+        let step = self.terrain.step(&mut walk.way, walker, goal, now);
+        self.walk(step, inputs, send, now);
+    }
+
+    fn walk(
+        &mut self,
+        step: Option<Step>,
+        inputs: &mut ControllerInputs,
+        send: &mut Vec<ClientGeneral>,
+        now: Instant,
+    ) {
+        let Some(step) = step else {
+            return;
+        };
+        inputs.move_dir = step.direction;
+        inputs.move_z = step.up;
+        if step.jump {
             self.jump(send, now);
         }
     }
@@ -402,14 +441,6 @@ impl Bot {
         let body = self.creatures.get(&uid).and_then(|found| found.body);
         body.map_or_else(|| uid.to_string(), |body| format!("{body:?}"))
     }
-}
-
-fn detour(stuck: Duration) -> Option<f32> {
-    let stuck = stuck.as_secs_f32();
-    DETOURS
-        .iter()
-        .find(|(from, to, _)| (*from..*to).contains(&stuck))
-        .map(|(_, _, turn)| *turn)
 }
 
 fn start(input: InputKind, target_entity: Option<Uid>) -> ControlAction {
