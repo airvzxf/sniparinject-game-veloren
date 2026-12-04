@@ -15,6 +15,7 @@ use common::{
         Alignment, Body, ControlAction, ControlEvent, ControllerInputs, Health, InputKind,
         InventoryEvent, Pos, Vel, bird_medium, quadruped_medium, quadruped_small,
     },
+    npc::{NpcBody, NpcKind},
     uid::Uid,
     util::Dir,
 };
@@ -97,23 +98,53 @@ impl Creature {
         self.body.as_ref().map_or(0.5, Body::max_radius)
     }
 
-    /// The animals that the towns keep. The game marks them like the wild ones.
-    /// The sheep is not here: the bot hunts it for the wool.
-    fn domestic(&self) -> bool {
-        use bird_medium::Species::Chicken;
-        use quadruped_medium::Species::{Cattle, Horse};
-        use quadruped_small::Species::{Cat, Dog, Pig};
-        match self.body {
-            Some(Body::QuadrupedSmall(body)) => matches!(body.species, Cat | Dog | Pig),
-            Some(Body::QuadrupedMedium(body)) => matches!(body.species, Cattle | Horse),
-            Some(Body::BirdMedium(body)) => body.species == Chicken,
-            _ => false,
-        }
+    fn huntable(&self) -> bool {
+        matches!(self.alignment, Some(Alignment::Wild | Alignment::Enemy))
+            && !self.body.as_ref().is_some_and(domestic)
     }
 
-    fn huntable(&self) -> bool {
-        matches!(self.alignment, Some(Alignment::Wild | Alignment::Enemy)) && !self.domestic()
+    /// If it is of one of the species. Without species, all of them are.
+    fn is_one_of(&self, species: &[Body]) -> bool {
+        species.is_empty()
+            || self
+                .body
+                .is_some_and(|body| species.iter().any(|one| one.is_same_species_as(&body)))
     }
+}
+
+/// The animals that the towns keep. The game marks them like the wild ones.
+/// The sheep is not here: the bot hunts it for the wool.
+fn domestic(body: &Body) -> bool {
+    use bird_medium::Species::Chicken;
+    use quadruped_medium::Species::{Cattle, Horse};
+    use quadruped_small::Species::{Cat, Dog, Pig};
+    match body {
+        Body::QuadrupedSmall(body) => matches!(body.species, Cat | Dog | Pig),
+        Body::QuadrupedMedium(body) => matches!(body.species, Cattle | Horse),
+        Body::BirdMedium(body) => body.species == Chicken,
+        _ => false,
+    }
+}
+
+/// A body of the species with this name, the one that `/spawn` uses. It needs
+/// the assets of the game.
+///
+/// # Errors
+///
+/// When there is no such species, or the bot does not hunt it.
+pub fn species(name: &str) -> Result<Body, String> {
+    // The name of a kind, like `quadruped_small`, gives a random species.
+    if name.parse::<NpcKind>().is_ok() {
+        return Err(format!("Not a species: {name}"));
+    }
+    let NpcBody(_, mut body) = name
+        .parse()
+        .map_err(|()| format!("Not a species: {name}"))?;
+    let body = body();
+    if domestic(&body) {
+        return Err(format!("The bot does not hunt this species: {name}"));
+    }
+    Ok(body)
 }
 
 /// The creature that the bot hunts.
@@ -142,7 +173,8 @@ pub struct Bot {
     terrain: Terrain,
     /// How far the game sees, in chunks.
     view_distance: Option<u32>,
-    hunting: bool,
+    /// What it hunts while it plays. Empty is everything.
+    hunting: Option<Vec<Body>>,
     target: Option<Target>,
     walk: Option<Walk>,
     /// The creatures that it could not reach.
@@ -166,12 +198,18 @@ enum Update {
 }
 
 impl Bot {
-    /// Learn from a message and, when `hunt`, play instead of the player.
+    /// Learn from a message and, with `hunt`, play instead of the player. The
+    /// bot hunts those species, or all of them when it is empty.
     ///
     /// # Errors
     ///
     /// When the message does not have the format of the pinned game version.
-    pub fn play(&mut self, message: &Message, hunt: bool, now: Instant) -> Result<Turn, String> {
+    pub fn play(
+        &mut self,
+        message: &Message,
+        hunt: Option<&[Body]>,
+        now: Instant,
+    ) -> Result<Turn, String> {
         let mut turn = Turn {
             action: Action::Keep,
             inject: Vec::new(),
@@ -182,7 +220,7 @@ impl Bot {
         match self.messages.read(message)? {
             GameMessage::Server(message) => self.learn(message)?,
             GameMessage::Client(ClientMsg::General(message)) => match message {
-                ClientGeneral::PlayerPhysics { pos, .. } if !self.hunting => {
+                ClientGeneral::PlayerPhysics { pos, .. } if self.hunting.is_none() => {
                     if let Some(player) = self.player {
                         self.creatures.entry(player).or_default().position = Some(pos.0);
                     }
@@ -202,16 +240,19 @@ impl Bot {
                 // The game sends it all the time, so it is the clock of the bot.
                 ClientGeneral::ControllerInputs(mut inputs) => {
                     let mut send = Vec::new();
-                    if hunt != self.hunting {
-                        self.hunting = hunt;
+                    if hunt != self.hunting.as_deref() {
+                        let playing = self.hunting.is_some();
+                        self.hunting = hunt.map(<[Body]>::to_vec);
                         self.release(&mut send);
                         self.forgotten.clear();
-                        send.push(ClientGeneral::RequestPlayerPhysics {
-                            server_authoritative: hunt,
-                        });
+                        if hunt.is_some() != playing {
+                            send.push(ClientGeneral::RequestPlayerPhysics {
+                                server_authoritative: hunt.is_some(),
+                            });
+                        }
                     }
                     self.land(&mut send, now);
-                    if hunt {
+                    if hunt.is_some() {
                         self.hunt(&mut inputs, &mut send, now);
                         turn.action =
                             Action::Change(encode(&ClientGeneral::ControllerInputs(inputs)));
@@ -461,6 +502,7 @@ impl Bot {
         let hunt = Some(uid) != self.player
             && !self.forgotten.contains(&uid)
             && creature.huntable()
+            && creature.is_one_of(self.hunting.as_deref().unwrap_or_default())
             && !health.is_dead
             && health.maximum() <= strong
             && distance < SIGHT;

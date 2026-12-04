@@ -21,8 +21,8 @@ pub enum Order {
     Drop(String),
     /// `change OLD => NEW`: in the chat messages of both sides.
     Change(String, String),
-    /// `hunt`: the bot plays.
-    Hunt,
+    /// `hunt SPECIES...`: the bot plays. Without species, it hunts all of them.
+    Hunt(Vec<String>),
     /// `rest`: the player plays again.
     Rest,
 }
@@ -35,7 +35,9 @@ impl Order {
         let (name, text) = line.trim().split_once(' ').unwrap_or((line.trim(), ""));
         let text = text.trim();
         let order = match name {
-            "hunt" if text.is_empty() => Some(Self::Hunt),
+            "hunt" => Some(Self::Hunt(
+                text.split_whitespace().map(str::to_owned).collect(),
+            )),
             "rest" if text.is_empty() => Some(Self::Rest),
             _ if text.is_empty() => None,
             "say" => Some(Self::Say(text.to_owned())),
@@ -49,7 +51,8 @@ impl Order {
             _ => None,
         };
         order.ok_or_else(|| {
-            "Orders: say TEXT | show TEXT | drop TEXT | change OLD => NEW | hunt | rest".to_owned()
+            "Orders: say TEXT | show TEXT | drop TEXT | change OLD => NEW | hunt [SPECIES...] | rest"
+                .to_owned()
         })
     }
 }

@@ -73,6 +73,7 @@ of the game, enter the world and write these orders in the terminal:
 | Order | What it does |
 |-------|--------------|
 | `hunt` | The bot plays: it looks for wild animals and enemies, attacks them, picks up what they drop, and comes back when it dies. |
+| `hunt sheep boar` | The same, but it hunts only these species. They have the names that `/spawn` uses. |
 | `rest` | You play again. |
 
 ```bash
