@@ -9,8 +9,8 @@ Read, change, drop and inject the network messages of
 [SniParInject][sniparinject]: this game compresses its messages, so it needs its
 own program.
 
-This project is work in progress. It prints the chat, or every message, and it
-edits the chat.
+This project is work in progress. It prints the chat, or every message, it edits
+the chat, and it has a bot that hunts.
 
 ## Run it
 
@@ -65,7 +65,27 @@ The proxy prints the messages as they are after the changes. To edit the other
 messages of the game, use the library: `proxy::proxy` asks your function what to
 do with every message, and `proxy::Injector` sends new ones.
 
-To try it without the game, with a server that runs with `--no-auth`:
+### Let the bot hunt
+
+Use it only in your own server. Add `--bot`, which also needs the `assets` folder
+of the game, enter the world and write these orders in the terminal:
+
+| Order | What it does |
+|-------|--------------|
+| `hunt` | The bot plays: it looks for wild animals and enemies, attacks them, picks up what they drop, and comes back when it dies. |
+| `rest` | You play again. |
+
+```bash
+VELOREN_ASSETS=/path/to/veloren-nemesis/assets \
+  cargo run -- --bot 127.0.0.1:14104 127.0.0.1:14004
+```
+
+The bot does not know the terrain: it jumps and goes around what stops it, and
+forgets the creatures that it cannot reach.
+
+### Try it without the game
+
+With a server that runs with `--no-auth`:
 
 ```bash
 cargo run --example say -- 127.0.0.1:14104 Ana hello

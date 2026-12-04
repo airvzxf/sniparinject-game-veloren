@@ -120,7 +120,12 @@ impl Write for Line {
     }
 }
 
-pub(crate) fn decode<M: DeserializeOwned>(data: &[u8]) -> Result<M, String> {
+/// Read a serialized message of the game.
+///
+/// # Errors
+///
+/// When the data does not have the format of `M`.
+pub fn decode<M: DeserializeOwned>(data: &[u8]) -> Result<M, String> {
     match decode_from_slice(data, legacy()) {
         Ok((message, size)) if size == data.len() => Ok(message),
         Ok((_, size)) => Err(format!("a message uses {size} of its {} bytes", data.len())),

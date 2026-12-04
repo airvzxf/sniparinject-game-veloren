@@ -1702,6 +1702,7 @@ dependencies = [
  "lz-fear",
  "serde",
  "tokio",
+ "vek",
  "veloren-common",
  "veloren-common-net",
  "veloren-network",
