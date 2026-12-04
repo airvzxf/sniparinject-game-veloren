@@ -81,8 +81,9 @@ VELOREN_ASSETS=/path/to/veloren-nemesis/assets \
 ```
 
 The bot reads the terrain and finds its way like the creatures of the game. It
-forgets the creatures that it cannot reach. Without `--release` it is slow, and
-the game waits for it.
+forgets the creatures that it cannot reach, like the birds in the air. It does
+not hunt the animals of the towns, and does not attack when it could hit them or
+the people. Without `--release` it is slow, and the game waits for it.
 
 ### Try it without the game
 

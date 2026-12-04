@@ -13,7 +13,7 @@ use crate::{
 use common::{
     comp::{
         Alignment, Body, ControlAction, ControlEvent, ControllerInputs, Health, InputKind,
-        InventoryEvent, Pos, Vel,
+        InventoryEvent, Pos, Vel, bird_medium, quadruped_medium, quadruped_small,
     },
     uid::Uid,
     util::Dir,
@@ -35,6 +35,9 @@ const SIGHT: f32 = 80.0;
 
 /// The distance between the two bodies to attack.
 const REACH: f32 = 1.5;
+
+/// An attack hits everyone in front, up to this distance between the bodies.
+const SWING: f32 = 5.0;
 
 /// Creatures with more health than this many times the player's are too strong.
 const STRONG: f32 = 2.0;
@@ -92,6 +95,23 @@ impl Creature {
 
     fn radius(&self) -> f32 {
         self.body.as_ref().map_or(0.5, Body::max_radius)
+    }
+
+    /// The animals that the towns keep. The game marks them like the wild ones.
+    fn domestic(&self) -> bool {
+        use bird_medium::Species::Chicken;
+        use quadruped_medium::Species::{Cattle, Horse};
+        use quadruped_small::Species::{Cat, Dog, Pig, Sheep};
+        match self.body {
+            Some(Body::QuadrupedSmall(body)) => matches!(body.species, Cat | Dog | Pig | Sheep),
+            Some(Body::QuadrupedMedium(body)) => matches!(body.species, Cattle | Horse),
+            Some(Body::BirdMedium(body)) => body.species == Chicken,
+            _ => false,
+        }
+    }
+
+    fn huntable(&self) -> bool {
+        matches!(self.alignment, Some(Alignment::Wild | Alignment::Enemy)) && !self.domestic()
     }
 }
 
@@ -223,12 +243,10 @@ impl Bot {
                     .into_iter()
                     .for_each(|component| creature.set(component));
             }
-            ServerGeneral::DeleteEntity(uid) => {
-                self.creatures.remove(&uid);
-            }
+            ServerGeneral::DeleteEntity(uid) => self.delete(uid),
             ServerGeneral::EntitySync(package) => {
                 for uid in package.deleted_entities {
-                    self.creatures.remove(&uid);
+                    self.delete(uid);
                 }
             }
             ServerGeneral::CompSync(package, _) => {
@@ -242,6 +260,14 @@ impl Bot {
             message => self.terrain.learn(&message)?,
         }
         Ok(())
+    }
+
+    /// Like the game, keep the player: the server also deletes it when it comes
+    /// back to life far away, and does not send it whole again.
+    fn delete(&mut self, uid: Uid) {
+        if Some(uid) != self.player {
+            self.creatures.remove(&uid);
+        }
     }
 
     /// The inputs of this moment, and the other messages that they need.
@@ -305,7 +331,9 @@ impl Bot {
         let left = distance + prey.health.as_ref().map_or(0.0, Health::current);
         let goal = prey.position.unwrap_or(position);
         let way = goal - position;
-        let near = way.xy().magnitude() < REACH + radius + prey.radius();
+        let flies = self.flies(prey);
+        let near = way.magnitude() < REACH + radius + prey.radius();
+        let attack = near && !self.bystander(position, way, radius);
         let Some(target) = &mut self.target else {
             return;
         };
@@ -313,7 +341,7 @@ impl Bot {
             target.best = left;
             target.since = now;
         }
-        if now - target.since > FORGET {
+        if flies || now - target.since > FORGET {
             self.forgotten.insert(uid);
             self.release(send);
             return;
@@ -321,9 +349,9 @@ impl Bot {
         if let Some(look) = Dir::from_unnormalized(way) {
             inputs.look_dir = look;
         }
-        if near != target.attacking {
-            target.attacking = near;
-            send.push(ClientGeneral::ControlAction(if near {
+        if attack != target.attacking {
+            target.attacking = attack;
+            send.push(ClientGeneral::ControlAction(if attack {
                 start(InputKind::Primary, Some(uid))
             } else {
                 cancel(InputKind::Primary)
@@ -417,8 +445,9 @@ impl Bot {
 
     fn nearest(&self, from: Vec3<f32>, strong: f32) -> Option<Uid> {
         self.creatures
-            .keys()
-            .filter_map(|uid| Some((*uid, self.prey(*uid, from, strong)?)))
+            .iter()
+            .filter(|(_, creature)| !self.flies(creature))
+            .filter_map(|(uid, _)| Some((*uid, self.prey(*uid, from, strong)?)))
             .min_by(|(_, a), (_, b)| a.total_cmp(b))
             .map(|(uid, _)| uid)
     }
@@ -430,11 +459,36 @@ impl Bot {
         let distance = creature.position?.distance(from);
         let hunt = Some(uid) != self.player
             && !self.forgotten.contains(&uid)
-            && matches!(creature.alignment, Some(Alignment::Wild | Alignment::Enemy))
+            && creature.huntable()
             && !health.is_dead
             && health.maximum() <= strong
             && distance < SIGHT;
         hunt.then_some(distance)
+    }
+
+    /// If it is a bird in the air, out of reach.
+    fn flies(&self, creature: &Creature) -> bool {
+        let bird = creature
+            .body
+            .is_some_and(|body| body.fly_thrust().is_some());
+        bird && creature
+            .position
+            .is_some_and(|position| self.terrain.in_the_air(position))
+    }
+
+    /// If an attack that way could hit someone that the bot does not hunt. The
+    /// people of a town attack who hits them, and take a fine when it dies.
+    fn bystander(&self, from: Vec3<f32>, way: Vec3<f32>, radius: f32) -> bool {
+        self.creatures.iter().any(|(uid, creature)| {
+            let mine = Some(*uid) == self.player
+                || matches!(creature.alignment, Some(Alignment::Owned(owner)) if Some(owner) == self.player);
+            let alive = creature.health.as_ref().is_some_and(|health| !health.is_dead);
+            let hit = creature.position.is_some_and(|position| {
+                let there = position - from;
+                there.magnitude() < SWING + radius + creature.radius() && there.dot(way) > 0.0
+            });
+            !mine && alive && hit && creature.alignment.is_some() && !creature.huntable()
+        })
     }
 
     fn name(&self, uid: Uid) -> String {
