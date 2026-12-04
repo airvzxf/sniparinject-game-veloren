@@ -43,6 +43,10 @@ const SWING: f32 = 5.0;
 /// Creatures with more health than this many times the player's are too strong.
 const STRONG: f32 = 2.0;
 
+/// When the bot dies, the creatures this close, in blocks, are too strong for it
+/// together: the animals of a species defend each other.
+const GROUP: f32 = 30.0;
+
 /// The distance to pick up an item. The server accepts a bit more.
 const PICK_UP: f32 = 4.0;
 
@@ -177,7 +181,7 @@ pub struct Bot {
     hunting: Option<Vec<Body>>,
     target: Option<Target>,
     walk: Option<Walk>,
-    /// The creatures that it could not reach.
+    /// The creatures that it could not reach, and the ones that killed it.
     forgotten: HashSet<Uid>,
     revived: Option<Instant>,
     /// When the last jump started, and if the bot still holds it.
@@ -337,6 +341,12 @@ impl Bot {
             if self.revived.is_none_or(|last| now - last > JUMP) {
                 self.revived = Some(now);
                 send.push(ClientGeneral::ControlEvent(event));
+                let group = self.creatures.iter().filter(|(_, creature)| {
+                    creature
+                        .position
+                        .is_some_and(|there| there.distance(position) < GROUP)
+                });
+                self.forgotten.extend(group.map(|(uid, _)| *uid));
             }
             self.release(send);
             return;
