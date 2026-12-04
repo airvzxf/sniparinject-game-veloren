@@ -1,0 +1,5 @@
+# The same toolchain as the game: its crates need nightly features.
+[toolchain]
+channel = "nightly-2026-06-13"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
