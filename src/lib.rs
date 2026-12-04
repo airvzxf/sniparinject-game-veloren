@@ -1,6 +1,8 @@
-//! Read the network messages of Veloren Nemesis Edition.
+//! Read, change, drop and inject the network messages of Veloren Nemesis
+//! Edition.
 
 pub mod chat;
-pub mod decoder;
+pub mod edit;
 pub mod messages;
 pub mod proxy;
+pub mod wire;

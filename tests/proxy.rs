@@ -5,13 +5,17 @@ use common::{
     uid::Uid,
 };
 use common_net::msg::{ClientGeneral, PlayerInfo, PlayerListUpdate, ServerGeneral};
-use network::{ConnectAddr, ListenAddr, Network, Pid, Promises};
-use sniparinject_game_veloren::{chat::Chat, decoder, proxy::proxy};
+use network::{ConnectAddr, ListenAddr, Network, Pid, Promises, Stream};
+use sniparinject_game_veloren::{
+    chat::Chat,
+    edit::{Rules, say, show},
+    proxy::{Action, proxy, tap},
+};
 use std::{num::NonZeroU64, sync::Arc, time::Duration};
 use tokio::{net::TcpListener, runtime::Runtime, time::timeout};
 
 #[test]
-fn reads_the_chat_of_both_sides() {
+fn reads_and_edits_the_chat_of_both_sides() {
     let runtime = Arc::new(Runtime::new().unwrap());
     runtime.block_on(async {
         timeout(Duration::from_secs(30), conversation(&runtime))
@@ -33,10 +37,14 @@ async fn conversation(runtime: &Runtime) {
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let proxy_address = listener.local_addr().unwrap();
-    let (tap, mut messages) = decoder::tap();
+    let (tap, mut messages, injector) = tap();
+    let mut rules = Rules::default();
+    rules.add("secret".to_owned(), None);
+    rules.add("cat".to_owned(), Some("dog".to_owned()));
     tokio::spawn(async move {
         let (client, _) = listener.accept().await.unwrap();
-        let _ = proxy(client, &server_address.to_string(), tap).await;
+        let edit = |message: &_| rules.apply(message).unwrap_or(Action::Keep);
+        let _ = proxy(client, &server_address.to_string(), tap, edit).await;
     });
 
     let client = Network::new(Pid::new(), runtime);
@@ -48,8 +56,8 @@ async fn conversation(runtime: &Runtime) {
 
     // The first stream that the server opens is the general one.
     let promises = Promises::ORDERED | Promises::CONSISTENCY | Promises::COMPRESSED;
-    let server_stream = server_side.open(3, promises, 500).await.unwrap();
-    let client_stream = client_side.opened().await.unwrap();
+    let mut server_stream = server_side.open(3, promises, 500).await.unwrap();
+    let mut client_stream = client_side.opened().await.unwrap();
 
     let mut chat = Chat::default();
     let mut next_line = async || {
@@ -86,4 +94,50 @@ async fn conversation(runtime: &Runtime) {
         ))
         .unwrap();
     assert_eq!(next_line().await, "<- [world] Ana: hi");
+
+    // Both sides get the messages that the proxy prints.
+    assert_eq!(said(&mut server_stream).await, text);
+    let update: ServerGeneral = client_stream.recv().await.unwrap();
+    assert!(matches!(update, ServerGeneral::PlayerListUpdate(_)));
+    assert_eq!(heard(&mut client_stream).await, "hi");
+
+    // Dropped, changed and injected, to the server.
+    for text in ["a secret", "my cat"] {
+        client_stream
+            .send(ClientGeneral::ChatMsg(Content::Plain(text.to_owned())))
+            .unwrap();
+    }
+    assert_eq!(said(&mut server_stream).await, "my dog");
+    assert_eq!(next_line().await, "-> my dog");
+    assert!(injector.send(say("injected")));
+    assert_eq!(said(&mut server_stream).await, "injected");
+    assert_eq!(next_line().await, "-> injected");
+
+    // The same, to the game.
+    for text in ["a secret", "my cat"] {
+        server_stream
+            .send(ServerGeneral::ChatMsg(
+                ChatType::World(ana).into_msg(Content::Plain(text.to_owned())),
+            ))
+            .unwrap();
+    }
+    assert_eq!(heard(&mut client_stream).await, "my dog");
+    assert_eq!(next_line().await, "<- [world] Ana: my dog");
+    assert!(injector.send(show("injected")));
+    assert_eq!(heard(&mut client_stream).await, "injected");
+    assert_eq!(next_line().await, "<- [meta]: injected");
+}
+
+async fn said(stream: &mut Stream) -> String {
+    match stream.recv().await.unwrap() {
+        ClientGeneral::ChatMsg(content) => content.as_plain().unwrap().to_owned(),
+        other => panic!("{other:?}"),
+    }
+}
+
+async fn heard(stream: &mut Stream) -> String {
+    match stream.recv().await.unwrap() {
+        ServerGeneral::ChatMsg(chat) => chat.content().as_plain().unwrap().to_owned(),
+        other => panic!("{other:?}"),
+    }
 }
