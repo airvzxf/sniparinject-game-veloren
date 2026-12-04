@@ -3,7 +3,7 @@
 use common::{
     comp::{
         Alignment, Body, ControlAction, ControllerInputs, Health, InputKind, Ori, Pos, Vel,
-        quadruped_small,
+        bird_medium, quadruped_small,
     },
     terrain::{Block, BlockKind, TerrainChunk, TerrainChunkMeta},
     uid::Uid,
@@ -70,18 +70,42 @@ fn tick_at(
 }
 
 fn creature(number: u64, x: f32, alignment: Alignment) -> ServerGeneral {
-    let body = Body::QuadrupedSmall(quadruped_small::Body {
-        species: quadruped_small::Species::Pig,
+    animal(
+        number,
+        Vec3::new(x, 0.0, 0.0),
+        small(quadruped_small::Species::Fox),
+        alignment,
+    )
+}
+
+fn small(species: quadruped_small::Species) -> Body {
+    Body::QuadrupedSmall(quadruped_small::Body {
+        species,
         body_type: quadruped_small::BodyType::Male,
-    });
+    })
+}
+
+fn animal(number: u64, position: Vec3<f32>, body: Body, alignment: Alignment) -> ServerGeneral {
     ServerGeneral::CreateEntity(EntityPackage {
         uid: uid(number),
         comps: vec![
             EcsCompPacket::Body(body),
             EcsCompPacket::Health(Health::new(body)),
             EcsCompPacket::Alignment(alignment),
-            EcsCompPacket::Pos(Pos(Vec3::new(x, 0.0, 0.0))),
+            EcsCompPacket::Pos(Pos(position)),
         ],
+    })
+}
+
+/// The creature that the bot attacks in the next moment.
+fn attacks(bot: &mut Bot) -> Option<Uid> {
+    tick(bot, true).1.iter().find_map(|sent| match sent {
+        ClientGeneral::ControlAction(ControlAction::StartInput {
+            input: InputKind::Primary,
+            target_entity,
+            ..
+        }) => *target_entity,
+        _ => None,
     })
 }
 
@@ -217,4 +241,55 @@ fn goes_around_a_wall() {
         walked(bot, position, velocity);
     }
     panic!("stopped at {position}");
+}
+
+#[test]
+fn leaves_the_birds_in_the_air() {
+    let bot = &mut Bot::default();
+    land(bot);
+    server(bot, &ServerGeneral::SetPlayerEntity(uid(1)));
+    server(bot, &creature(1, 0.0, Alignment::Npc));
+    let crow = Body::BirdMedium(bird_medium::Body {
+        species: bird_medium::Species::Crow,
+        body_type: bird_medium::BodyType::Male,
+    });
+    let above = Vec3::new(0.5, 0.0, 6.0);
+    server(bot, &animal(2, above, crow, Alignment::Wild));
+    assert_eq!(attacks(bot), None);
+
+    server(bot, &animal(2, above.with_z(0.0), crow, Alignment::Wild));
+    assert_eq!(attacks(bot), Some(uid(2)));
+}
+
+#[test]
+fn leaves_the_town_alone() {
+    let bot = &mut Bot::default();
+    land(bot);
+    server(bot, &ServerGeneral::SetPlayerEntity(uid(1)));
+    server(bot, &creature(1, 0.0, Alignment::Npc));
+    let cat = small(quadruped_small::Species::Cat);
+    server(bot, &animal(2, Vec3::unit_x(), cat, Alignment::Wild));
+    assert_eq!(attacks(bot), None);
+
+    // The attack would also hit the cat, and then the villager.
+    server(bot, &creature(3, 1.5, Alignment::Wild));
+    assert_eq!(attacks(bot), None);
+    server(bot, &ServerGeneral::DeleteEntity(uid(2)));
+    server(bot, &creature(4, 3.0, Alignment::Npc));
+    assert_eq!(attacks(bot), None);
+
+    // Behind the bot, the villager is safe.
+    server(bot, &creature(4, -3.0, Alignment::Npc));
+    assert_eq!(attacks(bot), Some(uid(3)));
+}
+
+#[test]
+fn hunts_after_the_server_deletes_the_player() {
+    let bot = &mut Bot::default();
+    land(bot);
+    server(bot, &ServerGeneral::SetPlayerEntity(uid(1)));
+    server(bot, &creature(1, 0.0, Alignment::Npc));
+    server(bot, &ServerGeneral::DeleteEntity(uid(1)));
+    server(bot, &creature(2, 1.0, Alignment::Wild));
+    assert_eq!(attacks(bot), Some(uid(2)));
 }

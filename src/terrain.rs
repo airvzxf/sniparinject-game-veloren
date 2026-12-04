@@ -20,6 +20,9 @@ const MARGIN: u32 = 4;
 /// The ground is this much higher when the walker has to jump.
 const HIGH: f32 = 1.5;
 
+/// A creature with this many free blocks below is in the air.
+const HOVER: i32 = 4;
+
 #[derive(Default)]
 pub struct Terrain {
     chunks: HashMap<Vec2<i32>, TerrainChunk>,
@@ -79,6 +82,15 @@ impl Terrain {
         let far = i64::from(view_distance + MARGIN).pow(2);
         self.chunks
             .retain(|key, _| (*key - here).as_::<i64>().magnitude_squared() <= far);
+    }
+
+    /// If there is nothing to stand or swim on just below.
+    #[must_use]
+    pub fn in_the_air(&self, position: Vec3<f32>) -> bool {
+        (0..HOVER).all(|down| {
+            self.get(block(position) - Vec3::unit_z() * down)
+                .is_ok_and(|block| !block.is_solid() && !block.is_liquid())
+        })
     }
 
     /// The next step to the goal. None when it is there or still thinks.
