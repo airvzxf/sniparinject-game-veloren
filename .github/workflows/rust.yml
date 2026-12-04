@@ -30,5 +30,9 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
 
+      # The tests turn on more features of the game's crates than the program.
+      - name: Build the program
+        run: cargo build --locked
+
       - name: Run the tests
         run: cargo test --locked
