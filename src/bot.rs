@@ -98,12 +98,13 @@ impl Creature {
     }
 
     /// The animals that the towns keep. The game marks them like the wild ones.
+    /// The sheep is not here: the bot hunts it for the wool.
     fn domestic(&self) -> bool {
         use bird_medium::Species::Chicken;
         use quadruped_medium::Species::{Cattle, Horse};
-        use quadruped_small::Species::{Cat, Dog, Pig, Sheep};
+        use quadruped_small::Species::{Cat, Dog, Pig};
         match self.body {
-            Some(Body::QuadrupedSmall(body)) => matches!(body.species, Cat | Dog | Pig | Sheep),
+            Some(Body::QuadrupedSmall(body)) => matches!(body.species, Cat | Dog | Pig),
             Some(Body::QuadrupedMedium(body)) => matches!(body.species, Cattle | Horse),
             Some(Body::BirdMedium(body)) => body.species == Chicken,
             _ => false,
