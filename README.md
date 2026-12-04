@@ -8,7 +8,7 @@ Read the network messages of [Veloren Nemesis Edition][game]. It is a companion
 of [SniParInject][sniparinject]: this game compresses its messages, so it needs
 its own program to read them.
 
-This project is work in progress. For now it prints the chat.
+This project is work in progress. It prints the chat, or every message.
 
 ## Run it
 
@@ -31,6 +31,22 @@ connections, which the game does not encrypt; it does not read QUIC.
 ```
 
 `->` is what your game sends and `<-` is what the server sends.
+
+To print every message, add `--all`. The items travel as the name of their
+file, so it needs the `assets` folder of the game:
+
+```bash
+VELOREN_ASSETS=/path/to/veloren-nemesis/assets \
+  cargo run -- --all 127.0.0.1:14104 127.0.0.1:14004
+```
+
+```text
+-> Register(ClientRegister { token_or_username: "Ana", locale: Some("en") })
+<- RegisterAnswer(Ok(()))
+```
+
+Long messages are cut. When the game disconnects, it tells how many messages it
+read and how many failed.
 
 To try it without the game, with a server that runs with `--no-auth`:
 
