@@ -332,3 +332,34 @@ fn hunts_after_the_server_deletes_the_player() {
     server(bot, &creature(2, 1.0, Alignment::Wild));
     assert_eq!(attacks(bot), Some(uid(2)));
 }
+
+#[test]
+fn forgets_the_group_that_kills_it() {
+    let bot = &mut Bot::default();
+    land(bot);
+    server(bot, &ServerGeneral::SetPlayerEntity(uid(1)));
+    server(bot, &creature(1, 0.0, Alignment::Npc));
+    let sheep = small(quadruped_small::Species::Sheep);
+    for (number, x) in [(2, 0.5), (3, 1.0), (4, 60.0)] {
+        let position = Vec3::unit_x() * x;
+        server(bot, &animal(number, position, sheep, Alignment::Wild));
+    }
+    assert_eq!(attacks(bot), Some(uid(2)));
+
+    let body = small(quadruped_small::Species::Fox);
+    let mut health = Health::new(body);
+    health.is_dead = true;
+    let mut died = CompSyncPackage::<EcsCompPacket>::new();
+    died.comp_modified(uid(1), health);
+    server(bot, &ServerGeneral::CompSync(died, 0));
+    assert_eq!(attacks(bot), None);
+
+    let mut revived = CompSyncPackage::<EcsCompPacket>::new();
+    revived.comp_modified(uid(1), Health::new(body));
+    server(bot, &ServerGeneral::CompSync(revived, 0));
+    assert_eq!(attacks(bot), None);
+
+    // The sheep of another group is still prey.
+    walked(bot, Vec3::unit_x() * 59.0, Vec3::zero());
+    assert_eq!(attacks(bot), Some(uid(4)));
+}
