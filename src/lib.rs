@@ -6,4 +6,5 @@ pub mod chat;
 pub mod edit;
 pub mod messages;
 pub mod proxy;
+pub mod terrain;
 pub mod wire;
