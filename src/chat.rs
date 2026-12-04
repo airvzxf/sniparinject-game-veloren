@@ -1,13 +1,16 @@
 //! The chat of the game.
 
-use crate::decoder::{Direction, Message, Stream};
-use bincode::{config::legacy, serde::decode_from_slice, serde::encode_to_vec};
+use crate::{
+    decoder::{Direction, Message, Stream},
+    messages::decode,
+};
+use bincode::{config::legacy, serde::encode_to_vec};
 use common::{
     comp::{ChatMsg, ChatType, Content},
     uid::Uid,
 };
 use common_net::msg::{ClientGeneral, PlayerListUpdate, ServerGeneral};
-use serde::{Serialize, de::DeserializeOwned};
+use serde::Serialize;
 use std::collections::HashMap;
 
 /// The bytes at the start of a message that tell its variant.
@@ -133,12 +136,4 @@ fn tag<M: Serialize>(message: &M) -> Vec<u8> {
     let mut bytes = encode_to_vec(message, legacy()).expect("a message of the game serializes");
     bytes.truncate(TAG);
     bytes
-}
-
-fn decode<M: DeserializeOwned>(data: &[u8]) -> Result<M, String> {
-    match decode_from_slice(data, legacy()) {
-        Ok((message, size)) if size == data.len() => Ok(message),
-        Ok((_, size)) => Err(format!("a message uses {size} of its {} bytes", data.len())),
-        Err(error) => Err(format!("cannot read a message: {error}")),
-    }
 }
