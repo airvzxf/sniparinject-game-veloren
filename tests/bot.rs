@@ -34,11 +34,11 @@ fn server(bot: &mut Bot, message: &ServerGeneral) {
         stream: Stream::General,
         data: encode(message),
     };
-    let turn = bot.play(&message, true, Instant::now()).unwrap();
+    let turn = bot.play(&message, Some(&[]), Instant::now()).unwrap();
     assert_eq!(turn.action, Action::Keep);
 }
 
-fn client(bot: &mut Bot, message: &ClientGeneral, hunt: bool, now: Instant) -> Turn {
+fn client(bot: &mut Bot, message: &ClientGeneral, hunt: Option<&[Body]>, now: Instant) -> Turn {
     let message = Message {
         direction: Direction::ToServer,
         stream: Stream::InGame,
@@ -48,12 +48,12 @@ fn client(bot: &mut Bot, message: &ClientGeneral, hunt: bool, now: Instant) -> T
 }
 
 fn tick(bot: &mut Bot, hunt: bool) -> (Option<ControllerInputs>, Vec<ClientGeneral>) {
-    tick_at(bot, hunt, Instant::now())
+    tick_at(bot, hunt.then_some(&[]), Instant::now())
 }
 
 fn tick_at(
     bot: &mut Bot,
-    hunt: bool,
+    hunt: Option<&[Body]>,
     now: Instant,
 ) -> (Option<ControllerInputs>, Vec<ClientGeneral>) {
     let idle = ClientGeneral::ControllerInputs(Box::default());
@@ -99,7 +99,12 @@ fn animal(number: u64, position: Vec3<f32>, body: Body, alignment: Alignment) ->
 
 /// The creature that the bot attacks in the next moment.
 fn attacks(bot: &mut Bot) -> Option<Uid> {
-    tick(bot, true).1.iter().find_map(|sent| match sent {
+    attacks_one_of(bot, &[])
+}
+
+fn attacks_one_of(bot: &mut Bot, species: &[Body]) -> Option<Uid> {
+    let (_, sent) = tick_at(bot, Some(species), Instant::now());
+    sent.iter().find_map(|sent| match sent {
         ClientGeneral::ControlAction(ControlAction::StartInput {
             input: InputKind::Primary,
             target_entity,
@@ -144,7 +149,7 @@ fn walks_to_the_prey_and_attacks_it() {
         ori: Ori::default(),
         force_counter: 0,
     };
-    client(bot, &physics, false, Instant::now());
+    client(bot, &physics, None, Instant::now());
 
     // The player plays.
     let (inputs, sent) = tick(bot, false);
@@ -217,7 +222,7 @@ fn goes_around_a_wall() {
     let mut position = Vec3::new(0.5, 0.5, 0.0);
     for frame in 0..600 {
         let now = start + Duration::from_millis(33) * frame;
-        let (inputs, sent) = tick_at(bot, true, now);
+        let (inputs, sent) = tick_at(bot, Some(&[]), now);
         if sent.iter().any(|sent| {
             matches!(
                 sent,
@@ -292,6 +297,29 @@ fn hunts_the_sheep() {
     let sheep = small(quadruped_small::Species::Sheep);
     server(bot, &animal(2, Vec3::unit_x(), sheep, Alignment::Wild));
     assert_eq!(attacks(bot), Some(uid(2)));
+}
+
+#[test]
+fn hunts_only_the_chosen_species() {
+    use quadruped_small::Species::{Boar, Fox, Sheep};
+    let bot = &mut Bot::default();
+    land(bot);
+    server(bot, &ServerGeneral::SetPlayerEntity(uid(1)));
+    server(bot, &creature(1, 0.0, Alignment::Npc));
+    server(bot, &creature(2, 0.5, Alignment::Wild));
+    let sheep = Body::QuadrupedSmall(quadruped_small::Body {
+        species: Sheep,
+        body_type: quadruped_small::BodyType::Female,
+    });
+    server(bot, &animal(3, Vec3::unit_x(), sheep, Alignment::Wild));
+    assert_eq!(attacks_one_of(bot, &[small(Boar)]), None);
+    assert_eq!(
+        attacks_one_of(bot, &[small(Boar), small(Sheep)]),
+        Some(uid(3))
+    );
+
+    // Another order changes the prey at once.
+    assert_eq!(attacks_one_of(bot, &[small(Fox)]), Some(uid(2)));
 }
 
 #[test]

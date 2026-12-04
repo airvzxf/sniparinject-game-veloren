@@ -1,9 +1,9 @@
 //! A proxy between the game and its server that prints the messages, and
 //! changes the chat with the orders that you write.
 
-use common::assets::ASSETS_PATH;
+use common::{assets::ASSETS_PATH, comp::Body};
 use sniparinject_game_veloren::{
-    bot::Bot,
+    bot::{Bot, species},
     chat::Chat,
     edit::{Order, Rules, say, show},
     messages::Messages,
@@ -13,10 +13,7 @@ use sniparinject_game_veloren::{
 use std::{
     env, io,
     process::ExitCode,
-    sync::{
-        Arc, Mutex, PoisonError, RwLock,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::{Arc, Mutex, PoisonError, RwLock},
     thread,
     time::Instant,
 };
@@ -33,7 +30,8 @@ const LINE: usize = 500;
 struct Control {
     rules: RwLock<Rules>,
     games: Mutex<Vec<Injector>>,
-    hunt: AtomicBool,
+    /// What the bot hunts while it plays. Empty is everything.
+    hunt: RwLock<Option<Vec<Body>>>,
 }
 
 /// What the program does besides the chat.
@@ -52,9 +50,16 @@ impl Control {
             Order::Show(text) => self.inject(&show(&text)),
             Order::Drop(text) => self.rule(text, None),
             Order::Change(old, new) => self.rule(old, Some(new)),
-            Order::Hunt => self.hunt.store(true, Ordering::Relaxed),
-            Order::Rest => self.hunt.store(false, Ordering::Relaxed),
+            Order::Hunt(names) => match names.iter().map(|name| species(name)).collect() {
+                Ok(bodies) => self.hunt(Some(bodies)),
+                Err(error) => eprintln!("{error}"),
+            },
+            Order::Rest => self.hunt(None),
         }
+    }
+
+    fn hunt(&self, species: Option<Vec<Body>>) {
+        *self.hunt.write().unwrap_or_else(PoisonError::into_inner) = species;
     }
 
     fn rule(&self, old: String, new: Option<String>) {
@@ -117,7 +122,7 @@ async fn run(listen: &str, server: &str, options: Options) -> io::Result<()> {
     thread::spawn(move || {
         for line in io::stdin().lines().map_while(Result::ok) {
             match Order::parse(&line) {
-                Ok(Order::Hunt) if !options.bot => eprintln!("To hunt, start with --bot"),
+                Ok(Order::Hunt(_)) if !options.bot => eprintln!("To hunt, start with --bot"),
                 Ok(order) => orders.obey(order),
                 Err(error) => eprintln!("{error}"),
             }
@@ -162,8 +167,8 @@ async fn connection(
             return control.edit(message);
         };
         let mut bot = bot.lock().unwrap_or_else(PoisonError::into_inner);
-        let hunt = control.hunt.load(Ordering::Relaxed);
-        match bot.play(message, hunt, Instant::now()) {
+        let hunt = control.hunt.read().unwrap_or_else(PoisonError::into_inner);
+        match bot.play(message, hunt.as_deref(), Instant::now()) {
             Ok(turn) => {
                 for message in turn.inject {
                     // The proxy ends soon when this fails.

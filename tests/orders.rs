@@ -12,11 +12,15 @@ fn reads_the_orders() {
         order("change a cat => dog"),
         Some(Order::Change("a cat".to_owned(), "dog".to_owned()))
     );
-    assert_eq!(order("hunt"), Some(Order::Hunt));
+    assert_eq!(order("hunt"), Some(Order::Hunt(Vec::new())));
+    assert_eq!(
+        order("hunt sheep  boar"),
+        Some(Order::Hunt(vec!["sheep".to_owned(), "boar".to_owned()]))
+    );
     assert_eq!(order("rest"), Some(Order::Rest));
     for wrong in [
         "",
-        "hunt boars",
+        "rest now",
         "say",
         "hello",
         "change cat",
