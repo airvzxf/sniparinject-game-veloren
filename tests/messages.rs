@@ -7,8 +7,8 @@ use common_net::msg::{
 };
 use serde::Serialize;
 use sniparinject_game_veloren::{
-    decoder::{Direction, Message, Stream},
     messages::Messages,
+    wire::{Direction, Message, Stream},
 };
 
 fn line(

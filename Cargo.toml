@@ -2,7 +2,7 @@
 name = "sniparinject-game-veloren"
 version = "0.1.0"
 edition = "2024"
-description = "Read the network messages of Veloren Nemesis Edition."
+description = "Read, change, drop and inject the network messages of Veloren Nemesis Edition."
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/airvzxf/sniparinject-game-veloren"
 publish = false

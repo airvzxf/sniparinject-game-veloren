@@ -3,10 +3,14 @@
 //! The items travel as the name of their file, so these messages need the
 //! assets of the game.
 
-use crate::decoder::{Direction, Message, Stream};
-use bincode::{config::legacy, serde::decode_from_slice};
+use crate::wire::{Direction, Message, Stream};
+use bincode::{
+    config::legacy,
+    serde::{decode_from_slice, encode_to_vec},
+};
+use bytes::Bytes;
 use common_net::msg::{ClientMsg, ServerMsg, ServerRegisterAnswer};
-use serde::de::DeserializeOwned;
+use serde::{Serialize, de::DeserializeOwned};
 use std::fmt::{self, Write};
 
 #[derive(Debug)]
@@ -122,4 +126,16 @@ pub(crate) fn decode<M: DeserializeOwned>(data: &[u8]) -> Result<M, String> {
         Ok((_, size)) => Err(format!("a message uses {size} of its {} bytes", data.len())),
         Err(error) => Err(format!("cannot read a message: {error}")),
     }
+}
+
+/// Serialize a message of the game, to change or inject it.
+///
+/// # Panics
+///
+/// Never: every message of the game serializes.
+#[must_use]
+pub fn encode<M: Serialize>(message: &M) -> Bytes {
+    encode_to_vec(message, legacy())
+        .expect("a message of the game serializes")
+        .into()
 }

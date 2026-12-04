@@ -4,11 +4,13 @@
 > protocols work. Use it only with your own computers, servers and accounts, or
 > with the permission of their owners, and follow the rules of the game.
 
-Read the network messages of [Veloren Nemesis Edition][game]. It is a companion
-of [SniParInject][sniparinject]: this game compresses its messages, so it needs
-its own program to read them.
+Read, change, drop and inject the network messages of
+[Veloren Nemesis Edition][game]. It is a companion of
+[SniParInject][sniparinject]: this game compresses its messages, so it needs its
+own program.
 
-This project is work in progress. It prints the chat, or every message.
+This project is work in progress. It prints the chat, or every message, and it
+edits the chat.
 
 ## Run it
 
@@ -47,6 +49,21 @@ VELOREN_ASSETS=/path/to/veloren-nemesis/assets \
 
 Long messages are cut. When the game disconnects, it tells how many messages it
 read and how many failed.
+
+### Edit the chat
+
+While the proxy runs, write an order in its terminal and press Enter:
+
+| Order | What it does |
+|-------|--------------|
+| `say hello` | The server gets `hello` as if you wrote it in the game. With `/` it is a command. |
+| `show hello` | Only your game shows `hello`, as if the server sent it. |
+| `drop bad` | The chat messages that contain `bad` do not arrive, both ways. |
+| `change cat => dog` | Writes `dog` instead of `cat` in the chat messages, both ways. |
+
+The proxy prints the messages as they are after the changes. To edit the other
+messages of the game, use the library: `proxy::proxy` asks your function what to
+do with every message, and `proxy::Injector` sends new ones.
 
 To try it without the game, with a server that runs with `--no-auth`:
 

@@ -1,10 +1,9 @@
 //! The chat of the game.
 
 use crate::{
-    decoder::{Direction, Message, Stream},
-    messages::decode,
+    messages::{decode, encode},
+    wire::{Direction, Message, Stream},
 };
-use bincode::{config::legacy, serde::encode_to_vec};
 use common::{
     comp::{ChatMsg, ChatType, Content},
     uid::Uid,
@@ -16,20 +15,19 @@ use std::collections::HashMap;
 /// The bytes at the start of a message that tell its variant.
 const TAG: usize = 4;
 
-/// Follows the players, to write their names next to what they say.
-pub struct Chat {
-    names: HashMap<Uid, String>,
+/// The variants of the messages of the chat. Other messages can need the
+/// assets of the game: the tags tell which ones to decode.
+pub(crate) struct Tags {
     said: Vec<u8>,
     command: Vec<u8>,
     heard: Vec<u8>,
     players: Vec<u8>,
 }
 
-impl Default for Chat {
+impl Default for Tags {
     fn default() -> Self {
         let text = || Content::Plain(String::new());
         Self {
-            names: HashMap::new(),
             said: tag(&ClientGeneral::ChatMsg(text())),
             command: tag(&ClientGeneral::Command(String::new(), Vec::new())),
             heard: tag(&ServerGeneral::ChatMsg(ChatType::Meta.into_msg(text()))),
@@ -38,6 +36,24 @@ impl Default for Chat {
             ))),
         }
     }
+}
+
+impl Tags {
+    /// Whether the message is a text of the chat.
+    pub(crate) fn is_chat(&self, message: &Message) -> bool {
+        let tag = match message.direction {
+            Direction::ToServer => &self.said,
+            Direction::ToClient => &self.heard,
+        };
+        message.stream == Stream::General && message.data.starts_with(tag)
+    }
+}
+
+/// Follows the players, to write their names next to what they say.
+#[derive(Default)]
+pub struct Chat {
+    names: HashMap<Uid, String>,
+    tags: Tags,
 }
 
 impl Chat {
@@ -50,12 +66,11 @@ impl Chat {
         if message.stream != Stream::General {
             return Ok(None);
         }
-        // Other messages can need the assets of the game: do not decode them.
         let Some(tag) = message.data.get(..TAG) else {
             return Err("a message without its variant".to_owned());
         };
         match message.direction {
-            Direction::ToServer if tag == self.said || tag == self.command => {
+            Direction::ToServer if tag == self.tags.said || tag == self.tags.command => {
                 Ok(match decode(&message.data)? {
                     ClientGeneral::ChatMsg(content) => Some(format!("-> {}", text(&content))),
                     ClientGeneral::Command(name, arguments) => {
@@ -64,7 +79,7 @@ impl Chat {
                     _ => None,
                 })
             }
-            Direction::ToClient if tag == self.heard || tag == self.players => {
+            Direction::ToClient if tag == self.tags.heard || tag == self.tags.players => {
                 Ok(match decode(&message.data)? {
                     ServerGeneral::ChatMsg(chat) => Some(format!("<- {}", self.line(&chat))),
                     ServerGeneral::PlayerListUpdate(update) => {
@@ -133,7 +148,5 @@ fn text(content: &Content) -> String {
 }
 
 fn tag<M: Serialize>(message: &M) -> Vec<u8> {
-    let mut bytes = encode_to_vec(message, legacy()).expect("a message of the game serializes");
-    bytes.truncate(TAG);
-    bytes
+    encode(message)[..TAG].to_vec()
 }
