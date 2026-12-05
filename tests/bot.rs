@@ -15,8 +15,7 @@ use common_net::{
 use sniparinject_game_veloren::{
     bot::{Bot, Turn},
     messages::{decode, encode},
-    proxy::Action,
-    wire::{Direction, Message, Stream},
+    wire::{Action, Direction, Message, Stream},
 };
 use std::{
     num::NonZeroU64,

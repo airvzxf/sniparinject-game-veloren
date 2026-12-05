@@ -3,8 +3,7 @@
 use crate::{
     chat::Tags,
     messages::{decode, encode},
-    proxy::Action,
-    wire::{Direction, Message, Stream},
+    wire::{Action, Direction, Message, Stream},
 };
 use bytes::Bytes;
 use common::comp::{ChatType, Content};

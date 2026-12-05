@@ -13,7 +13,7 @@ use std::{
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 /// The bytes that each side sends before its first frame.
-pub(crate) const HANDSHAKE: u64 = 20 + 33;
+pub(crate) const HANDSHAKE: usize = 20 + 33;
 
 /// The largest message after its decompression.
 const MAX_MESSAGE: usize = 64 << 20;
@@ -41,7 +41,7 @@ pub enum Stream {
     Terrain,
 }
 
-const STREAMS: [Stream; 6] = [
+pub(crate) const STREAMS: [Stream; 6] = [
     Stream::General,
     Stream::Ping,
     Stream::Register,
@@ -49,6 +49,15 @@ const STREAMS: [Stream; 6] = [
     Stream::InGame,
     Stream::Terrain,
 ];
+
+/// What to do with a message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Action {
+    Keep,
+    /// Send this, serialized, instead of the message.
+    Change(Bytes),
+    Drop,
+}
 
 /// A complete message, decompressed and still serialized.
 #[derive(Clone, Debug)]
@@ -135,7 +144,8 @@ impl<R: AsyncRead + Unpin + Send> UnreliableSink for Source<R> {
 pub(crate) struct Frames<W> {
     to: W,
     buffer: BytesMut,
-    /// The proxy adds and removes messages, so it numbers all of them again.
+    /// The proxy adds and removes messages, so the bridge numbers all of them
+    /// again.
     next: u64,
 }
 
@@ -175,6 +185,11 @@ impl<W: AsyncWrite + Unpin> Frames<W> {
             }
         }
         self.to.write_all(&self.buffer.split()).await
+    }
+
+    /// Write bytes that are not a frame, such as the handshake.
+    pub(crate) async fn raw(&mut self, data: &[u8]) -> io::Result<()> {
+        self.to.write_all(data).await
     }
 
     pub(crate) async fn end(&mut self) -> io::Result<()> {

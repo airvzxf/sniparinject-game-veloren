@@ -6,9 +6,8 @@
 
 use crate::{
     messages::{GameMessage, Messages, decode, encode},
-    proxy::Action,
     terrain::{Step, Terrain, Walker, Way},
-    wire::{Direction, Message, Stream},
+    wire::{Action, Direction, Message, Stream},
 };
 use common::{
     comp::{
