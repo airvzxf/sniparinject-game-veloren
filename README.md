@@ -24,6 +24,9 @@ them run in one program, which does not need root:
 game -> bridge (14104) -> SniParInject (14105) -> bridge (14106) -> server (14004)
 ```
 
+SniParInject needs the library `libpcap` to build: install `libpcap-dev` on
+Debian and Ubuntu, or `libpcap` on Arch.
+
 ```bash
 git clone https://github.com/airvzxf/sniparinject-game-veloren.git
 cd sniparinject-game-veloren || exit 123
