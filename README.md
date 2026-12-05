@@ -4,6 +4,8 @@
 > protocols work. Use it only with your own computers, servers and accounts, or
 > with the permission of their owners, and follow the rules of the game.
 
+[![Watch the video: 4 sheep vs 1 bot][video-image]][video-link]
+
 Read, change, drop and inject the network messages of
 [Veloren Nemesis Edition][game]. It is a companion of
 [SniParInject][sniparinject]: this game compresses its messages, so it needs its
@@ -108,3 +110,5 @@ change every `rev` in `Cargo.toml` to its commit, and the version in
 
 [game]: https://gitlab.com/airvzxf/veloren-nemesis
 [sniparinject]: https://github.com/airvzxf/sniparinject
+[video-image]: docs/images/video.jpg
+[video-link]: https://youtu.be/eOVZ6kJQiH8
