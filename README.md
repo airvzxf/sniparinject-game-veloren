@@ -7,41 +7,55 @@
 [![Watch the video: 4 sheep vs 1 bot][video-image]][video-link]
 
 Read, change, drop and inject the network messages of
-[Veloren Nemesis Edition][game]. It is a companion of
-[SniParInject][sniparinject]: this game compresses its messages, so it needs its
-own program.
+[Veloren Nemesis Edition][game] with [SniParInject][sniparinject]. The game
+compresses its messages and sends them in frames of its own, so this program
+adds a bridge that turns them into the packets of SniParInject and back.
 
 This project is work in progress. It prints the chat, or every message, it edits
 the chat, and it has a bot that hunts.
 
 ## Run it
 
-It is a proxy: the game connects to it, and it connects to the server. It does
-not need root.
+The game connects to the bridge, the bridge sends the packets through the proxy
+of SniParInject, and the other half of the bridge talks to the server. All of
+them run in one program, which does not need root:
+
+```text
+game -> bridge (14104) -> SniParInject (14105) -> bridge (14106) -> server (14004)
+```
 
 ```bash
 git clone https://github.com/airvzxf/sniparinject-game-veloren.git
 cd sniparinject-game-veloren || exit 123
-cargo run -- 127.0.0.1:14104 127.0.0.1:14004
+cargo run -- src/settings.yml
 ```
 
-The first address is where the proxy listens, and the second one is your
-server. Then connect the game to `127.0.0.1:14104`. It works with TCP
+Then connect the game to `127.0.0.1:14104`. The addresses are in
+[`src/settings.yml`](src/settings.yml): `Bridge.game` is where the game
+connects, `Bridge.server` is your server, and `Proxy.listen` and `Server` are
+the two ports between the bridge and SniParInject. It works with TCP
 connections, which the game does not encrypt; it does not read QUIC.
+
+SniParInject prints every packet that it sees, with its title, length and data,
+and every packet that a filter drops, changes or injects. This program adds the
+chat:
 
 ```text
 -> hello
 <- [world] Ana: hello
 ```
 
-`->` is what your game sends and `<-` is what the server sends.
+`->` is what your game sends and `<-` is what the server sends. The settings
+also tell SniParInject which messages to hide, like the terrain and the
+positions, which arrive many times per second: change `display_message` to see
+them.
 
-To print every message, add `--all`. The items travel as the name of their
-file, so it needs the `assets` folder of the game:
+To print every message as the game reads it, add `--all`. The items travel as
+the name of their file, so it needs the `assets` folder of the game:
 
 ```bash
 VELOREN_ASSETS=/path/to/veloren-nemesis/assets \
-  cargo run -- --all 127.0.0.1:14104 127.0.0.1:14004
+  cargo run -- --all src/settings.yml
 ```
 
 ```text
@@ -49,12 +63,11 @@ VELOREN_ASSETS=/path/to/veloren-nemesis/assets \
 <- RegisterAnswer(Ok(()))
 ```
 
-Long messages are cut. When the game disconnects, it tells how many messages it
-read and how many failed.
+Long messages are cut.
 
 ### Edit the chat
 
-While the proxy runs, write an order in its terminal and press Enter:
+While the program runs, write an order in its terminal and press Enter:
 
 | Order | What it does |
 |-------|--------------|
@@ -63,9 +76,10 @@ While the proxy runs, write an order in its terminal and press Enter:
 | `drop bad` | The chat messages that contain `bad` do not arrive, both ways. |
 | `change cat => dog` | Writes `dog` instead of `cat` in the chat messages, both ways. |
 
-The proxy prints the messages as they are after the changes. To edit the other
-messages of the game, use the library: `proxy::proxy` asks your function what to
-do with every message, and `proxy::Injector` sends new ones.
+The messages are printed as they are after the changes. To edit the other
+messages of the game, add your own `Filter` to the `Proxy` of SniParInject, as
+`hooks::ChatRules` does, and send new messages with its `Injector`, as
+`hooks::inject` does.
 
 ### Let the bot hunt
 
@@ -80,7 +94,7 @@ of the game, enter the world and write these orders in the terminal:
 
 ```bash
 VELOREN_ASSETS=/path/to/veloren-nemesis/assets \
-  cargo run --release -- --bot 127.0.0.1:14104 127.0.0.1:14004
+  cargo run --release -- --bot src/settings.yml
 ```
 
 The bot reads the terrain and finds its way like the creatures of the game. It
@@ -96,6 +110,8 @@ With a server that runs with `--no-auth`:
 ```bash
 cargo run --example say -- 127.0.0.1:14104 Ana hello
 ```
+
+It connects to the bridge, so the program must be running.
 
 ## When the game changes
 
