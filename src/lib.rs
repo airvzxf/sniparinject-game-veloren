@@ -2,9 +2,11 @@
 //! Edition.
 
 pub mod bot;
+pub mod bridge;
 pub mod chat;
 pub mod edit;
+pub mod hooks;
 pub mod messages;
-pub mod proxy;
+pub mod packet;
 pub mod terrain;
 pub mod wire;

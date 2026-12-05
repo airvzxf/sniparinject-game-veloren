@@ -1,0 +1,1392 @@
+%YAML 1.1
+---
+# The game connects to Bridge.game. The bridge turns the messages of the game
+# into packets and sends them to the proxy at Proxy.listen; the proxy sends
+# them on to the other half of the bridge at Server, which talks to the real
+# server at Bridge.server. Only a server on this computer.
+Bridge:
+  game: 127.0.0.1:14104
+  server: 127.0.0.1:14004
+
+Proxy:
+  listen: 127.0.0.1:14105
+
+Server:
+  ip: 127.0.0.1
+  port: 14106
+
+# Each packet is `id | length | body`: the id is two bytes, the stream of the
+# message and its variant; the length takes four bytes and counts the whole
+# packet; the body is the rest of the message, serialized and decompressed.
+# The ids 0xff00 to 0xff03 are the events of the connection.
+Game:
+  node:
+    display_message: Yes
+    actions:
+      0x0000:
+        title: General RequestCharacterList
+        variable_length: Yes
+        length_size: 4
+      0x0001:
+        title: General CreateCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0002:
+        title: General DeleteCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0003:
+        title: General EditCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0004:
+        title: General Character
+        variable_length: Yes
+        length_size: 4
+      0x0005:
+        title: General Spectate
+        variable_length: Yes
+        length_size: 4
+      0x0006:
+        title: General ControllerInputs
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0007:
+        title: General ControlEvent
+        variable_length: Yes
+        length_size: 4
+      0x0008:
+        title: General ControlAction
+        variable_length: Yes
+        length_size: 4
+      0x0009:
+        title: General SetViewDistance
+        variable_length: Yes
+        length_size: 4
+      0x000a:
+        title: General BreakBlock
+        variable_length: Yes
+        length_size: 4
+      0x000b:
+        title: General PlaceBlock
+        variable_length: Yes
+        length_size: 4
+      0x000c:
+        title: General ExitInGame
+        variable_length: Yes
+        length_size: 4
+      0x000d:
+        title: General PlayerPhysics
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x000e:
+        title: General UnlockSkill
+        variable_length: Yes
+        length_size: 4
+      0x000f:
+        title: General RequestSiteInfo
+        variable_length: Yes
+        length_size: 4
+      0x0010:
+        title: General UpdateMapMarker
+        variable_length: Yes
+        length_size: 4
+      0x0011:
+        title: General SetBattleMode
+        variable_length: Yes
+        length_size: 4
+      0x0012:
+        title: General SpectatePosition
+        variable_length: Yes
+        length_size: 4
+      0x0013:
+        title: General SpectateEntity
+        variable_length: Yes
+        length_size: 4
+      0x0014:
+        title: General TerrainChunkRequest
+        variable_length: Yes
+        length_size: 4
+      0x0015:
+        title: General LodZoneRequest
+        variable_length: Yes
+        length_size: 4
+      0x0016:
+        title: General ChatMsg
+        variable_length: Yes
+        length_size: 4
+      0x0017:
+        title: General Command
+        variable_length: Yes
+        length_size: 4
+      0x0018:
+        title: General Terminate
+        variable_length: Yes
+        length_size: 4
+      0x0019:
+        title: General RequestPlayerPhysics
+        variable_length: Yes
+        length_size: 4
+      0x001a:
+        title: General RequestLossyTerrainCompression
+        variable_length: Yes
+        length_size: 4
+      0x001b:
+        title: General RequestPlugins
+        variable_length: Yes
+        length_size: 4
+      0x0300:
+        title: CharacterScreen RequestCharacterList
+        variable_length: Yes
+        length_size: 4
+      0x0301:
+        title: CharacterScreen CreateCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0302:
+        title: CharacterScreen DeleteCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0303:
+        title: CharacterScreen EditCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0304:
+        title: CharacterScreen Character
+        variable_length: Yes
+        length_size: 4
+      0x0305:
+        title: CharacterScreen Spectate
+        variable_length: Yes
+        length_size: 4
+      0x0306:
+        title: CharacterScreen ControllerInputs
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0307:
+        title: CharacterScreen ControlEvent
+        variable_length: Yes
+        length_size: 4
+      0x0308:
+        title: CharacterScreen ControlAction
+        variable_length: Yes
+        length_size: 4
+      0x0309:
+        title: CharacterScreen SetViewDistance
+        variable_length: Yes
+        length_size: 4
+      0x030a:
+        title: CharacterScreen BreakBlock
+        variable_length: Yes
+        length_size: 4
+      0x030b:
+        title: CharacterScreen PlaceBlock
+        variable_length: Yes
+        length_size: 4
+      0x030c:
+        title: CharacterScreen ExitInGame
+        variable_length: Yes
+        length_size: 4
+      0x030d:
+        title: CharacterScreen PlayerPhysics
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x030e:
+        title: CharacterScreen UnlockSkill
+        variable_length: Yes
+        length_size: 4
+      0x030f:
+        title: CharacterScreen RequestSiteInfo
+        variable_length: Yes
+        length_size: 4
+      0x0310:
+        title: CharacterScreen UpdateMapMarker
+        variable_length: Yes
+        length_size: 4
+      0x0311:
+        title: CharacterScreen SetBattleMode
+        variable_length: Yes
+        length_size: 4
+      0x0312:
+        title: CharacterScreen SpectatePosition
+        variable_length: Yes
+        length_size: 4
+      0x0313:
+        title: CharacterScreen SpectateEntity
+        variable_length: Yes
+        length_size: 4
+      0x0314:
+        title: CharacterScreen TerrainChunkRequest
+        variable_length: Yes
+        length_size: 4
+      0x0315:
+        title: CharacterScreen LodZoneRequest
+        variable_length: Yes
+        length_size: 4
+      0x0316:
+        title: CharacterScreen ChatMsg
+        variable_length: Yes
+        length_size: 4
+      0x0317:
+        title: CharacterScreen Command
+        variable_length: Yes
+        length_size: 4
+      0x0318:
+        title: CharacterScreen Terminate
+        variable_length: Yes
+        length_size: 4
+      0x0319:
+        title: CharacterScreen RequestPlayerPhysics
+        variable_length: Yes
+        length_size: 4
+      0x031a:
+        title: CharacterScreen RequestLossyTerrainCompression
+        variable_length: Yes
+        length_size: 4
+      0x031b:
+        title: CharacterScreen RequestPlugins
+        variable_length: Yes
+        length_size: 4
+      0x0400:
+        title: InGame RequestCharacterList
+        variable_length: Yes
+        length_size: 4
+      0x0401:
+        title: InGame CreateCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0402:
+        title: InGame DeleteCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0403:
+        title: InGame EditCharacter
+        variable_length: Yes
+        length_size: 4
+      0x0404:
+        title: InGame Character
+        variable_length: Yes
+        length_size: 4
+      0x0405:
+        title: InGame Spectate
+        variable_length: Yes
+        length_size: 4
+      0x0406:
+        title: InGame ControllerInputs
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0407:
+        title: InGame ControlEvent
+        variable_length: Yes
+        length_size: 4
+      0x0408:
+        title: InGame ControlAction
+        variable_length: Yes
+        length_size: 4
+      0x0409:
+        title: InGame SetViewDistance
+        variable_length: Yes
+        length_size: 4
+      0x040a:
+        title: InGame BreakBlock
+        variable_length: Yes
+        length_size: 4
+      0x040b:
+        title: InGame PlaceBlock
+        variable_length: Yes
+        length_size: 4
+      0x040c:
+        title: InGame ExitInGame
+        variable_length: Yes
+        length_size: 4
+      0x040d:
+        title: InGame PlayerPhysics
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x040e:
+        title: InGame UnlockSkill
+        variable_length: Yes
+        length_size: 4
+      0x040f:
+        title: InGame RequestSiteInfo
+        variable_length: Yes
+        length_size: 4
+      0x0410:
+        title: InGame UpdateMapMarker
+        variable_length: Yes
+        length_size: 4
+      0x0411:
+        title: InGame SetBattleMode
+        variable_length: Yes
+        length_size: 4
+      0x0412:
+        title: InGame SpectatePosition
+        variable_length: Yes
+        length_size: 4
+      0x0413:
+        title: InGame SpectateEntity
+        variable_length: Yes
+        length_size: 4
+      0x0414:
+        title: InGame TerrainChunkRequest
+        variable_length: Yes
+        length_size: 4
+      0x0415:
+        title: InGame LodZoneRequest
+        variable_length: Yes
+        length_size: 4
+      0x0416:
+        title: InGame ChatMsg
+        variable_length: Yes
+        length_size: 4
+      0x0417:
+        title: InGame Command
+        variable_length: Yes
+        length_size: 4
+      0x0418:
+        title: InGame Terminate
+        variable_length: Yes
+        length_size: 4
+      0x0419:
+        title: InGame RequestPlayerPhysics
+        variable_length: Yes
+        length_size: 4
+      0x041a:
+        title: InGame RequestLossyTerrainCompression
+        variable_length: Yes
+        length_size: 4
+      0x041b:
+        title: InGame RequestPlugins
+        variable_length: Yes
+        length_size: 4
+      0x0500:
+        title: Terrain RequestCharacterList
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0501:
+        title: Terrain CreateCharacter
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0502:
+        title: Terrain DeleteCharacter
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0503:
+        title: Terrain EditCharacter
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0504:
+        title: Terrain Character
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0505:
+        title: Terrain Spectate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0506:
+        title: Terrain ControllerInputs
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0507:
+        title: Terrain ControlEvent
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0508:
+        title: Terrain ControlAction
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0509:
+        title: Terrain SetViewDistance
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050a:
+        title: Terrain BreakBlock
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050b:
+        title: Terrain PlaceBlock
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050c:
+        title: Terrain ExitInGame
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050d:
+        title: Terrain PlayerPhysics
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050e:
+        title: Terrain UnlockSkill
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050f:
+        title: Terrain RequestSiteInfo
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0510:
+        title: Terrain UpdateMapMarker
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0511:
+        title: Terrain SetBattleMode
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0512:
+        title: Terrain SpectatePosition
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0513:
+        title: Terrain SpectateEntity
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0514:
+        title: Terrain TerrainChunkRequest
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0515:
+        title: Terrain LodZoneRequest
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0516:
+        title: Terrain ChatMsg
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0517:
+        title: Terrain Command
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0518:
+        title: Terrain Terminate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0519:
+        title: Terrain RequestPlayerPhysics
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x051a:
+        title: Terrain RequestLossyTerrainCompression
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x051b:
+        title: Terrain RequestPlugins
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0100:
+        title: Ping Ping
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0101:
+        title: Ping Pong
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0200:
+        title: Register (type or register)
+        variable_length: Yes
+        length_size: 4
+      0xff00:
+        title: Handshake
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0xff01:
+        title: Open stream
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0xff02:
+        title: Close stream
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0xff03:
+        title: Shutdown
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+  host:
+    display_message: Yes
+    actions:
+      0x0000:
+        title: General CharacterDataLoadResult
+        variable_length: Yes
+        length_size: 4
+      0x0001:
+        title: General CharacterListUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0002:
+        title: General CharacterActionError
+        variable_length: Yes
+        length_size: 4
+      0x0003:
+        title: General CharacterCreated
+        variable_length: Yes
+        length_size: 4
+      0x0004:
+        title: General CharacterEdited
+        variable_length: Yes
+        length_size: 4
+      0x0005:
+        title: General CharacterSuccess
+        variable_length: Yes
+        length_size: 4
+      0x0006:
+        title: General SpectatorSuccess
+        variable_length: Yes
+        length_size: 4
+      0x0007:
+        title: General GroupUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0008:
+        title: General Invite
+        variable_length: Yes
+        length_size: 4
+      0x0009:
+        title: General InvitePending
+        variable_length: Yes
+        length_size: 4
+      0x000a:
+        title: General GroupInventoryUpdate
+        variable_length: Yes
+        length_size: 4
+      0x000b:
+        title: General InviteComplete
+        variable_length: Yes
+        length_size: 4
+      0x000c:
+        title: General ExitInGameSuccess
+        variable_length: Yes
+        length_size: 4
+      0x000d:
+        title: General InventoryUpdate
+        variable_length: Yes
+        length_size: 4
+      0x000e:
+        title: General Dialogue
+        variable_length: Yes
+        length_size: 4
+      0x000f:
+        title: General SetViewDistance
+        variable_length: Yes
+        length_size: 4
+      0x0010:
+        title: General Outcomes
+        variable_length: Yes
+        length_size: 4
+      0x0011:
+        title: General Knockback
+        variable_length: Yes
+        length_size: 4
+      0x0012:
+        title: General TerrainChunkUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0013:
+        title: General LodZoneUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0014:
+        title: General TerrainBlockUpdates
+        variable_length: Yes
+        length_size: 4
+      0x0015:
+        title: General PlayerListUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0016:
+        title: General ChatMsg
+        variable_length: Yes
+        length_size: 4
+      0x0017:
+        title: General ChatMode
+        variable_length: Yes
+        length_size: 4
+      0x0018:
+        title: General SetPlayerEntity
+        variable_length: Yes
+        length_size: 4
+      0x0019:
+        title: General TimeOfDay
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x001a:
+        title: General EntitySync
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x001b:
+        title: General CompSync
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x001c:
+        title: General CreateEntity
+        variable_length: Yes
+        length_size: 4
+      0x001d:
+        title: General DeleteEntity
+        variable_length: Yes
+        length_size: 4
+      0x001e:
+        title: General Disconnect
+        variable_length: Yes
+        length_size: 4
+      0x001f:
+        title: General Notification
+        variable_length: Yes
+        length_size: 4
+      0x0020:
+        title: General UpdatePendingTrade
+        variable_length: Yes
+        length_size: 4
+      0x0021:
+        title: General FinishedTrade
+        variable_length: Yes
+        length_size: 4
+      0x0022:
+        title: General SiteEconomy
+        variable_length: Yes
+        length_size: 4
+      0x0023:
+        title: General MapMarker
+        variable_length: Yes
+        length_size: 4
+      0x0024:
+        title: General WeatherUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0025:
+        title: General LocalWindUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0026:
+        title: General SpectatePosition
+        variable_length: Yes
+        length_size: 4
+      0x0027:
+        title: General PluginData
+        variable_length: Yes
+        length_size: 4
+      0x0028:
+        title: General UpdateRecipes
+        variable_length: Yes
+        length_size: 4
+      0x0029:
+        title: General SetPlayerRole
+        variable_length: Yes
+        length_size: 4
+      0x002a:
+        title: General Gizmos
+        variable_length: Yes
+        length_size: 4
+      0x002b:
+        title: General QuestLog
+        variable_length: Yes
+        length_size: 4
+      0x002c:
+        title: General QuestGivers
+        variable_length: Yes
+        length_size: 4
+      0x002d:
+        title: General Pursuers
+        variable_length: Yes
+        length_size: 4
+      0x002e:
+        title: General Airships
+        variable_length: Yes
+        length_size: 4
+      0x0300:
+        title: CharacterScreen CharacterDataLoadResult
+        variable_length: Yes
+        length_size: 4
+      0x0301:
+        title: CharacterScreen CharacterListUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0302:
+        title: CharacterScreen CharacterActionError
+        variable_length: Yes
+        length_size: 4
+      0x0303:
+        title: CharacterScreen CharacterCreated
+        variable_length: Yes
+        length_size: 4
+      0x0304:
+        title: CharacterScreen CharacterEdited
+        variable_length: Yes
+        length_size: 4
+      0x0305:
+        title: CharacterScreen CharacterSuccess
+        variable_length: Yes
+        length_size: 4
+      0x0306:
+        title: CharacterScreen SpectatorSuccess
+        variable_length: Yes
+        length_size: 4
+      0x0307:
+        title: CharacterScreen GroupUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0308:
+        title: CharacterScreen Invite
+        variable_length: Yes
+        length_size: 4
+      0x0309:
+        title: CharacterScreen InvitePending
+        variable_length: Yes
+        length_size: 4
+      0x030a:
+        title: CharacterScreen GroupInventoryUpdate
+        variable_length: Yes
+        length_size: 4
+      0x030b:
+        title: CharacterScreen InviteComplete
+        variable_length: Yes
+        length_size: 4
+      0x030c:
+        title: CharacterScreen ExitInGameSuccess
+        variable_length: Yes
+        length_size: 4
+      0x030d:
+        title: CharacterScreen InventoryUpdate
+        variable_length: Yes
+        length_size: 4
+      0x030e:
+        title: CharacterScreen Dialogue
+        variable_length: Yes
+        length_size: 4
+      0x030f:
+        title: CharacterScreen SetViewDistance
+        variable_length: Yes
+        length_size: 4
+      0x0310:
+        title: CharacterScreen Outcomes
+        variable_length: Yes
+        length_size: 4
+      0x0311:
+        title: CharacterScreen Knockback
+        variable_length: Yes
+        length_size: 4
+      0x0312:
+        title: CharacterScreen TerrainChunkUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0313:
+        title: CharacterScreen LodZoneUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0314:
+        title: CharacterScreen TerrainBlockUpdates
+        variable_length: Yes
+        length_size: 4
+      0x0315:
+        title: CharacterScreen PlayerListUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0316:
+        title: CharacterScreen ChatMsg
+        variable_length: Yes
+        length_size: 4
+      0x0317:
+        title: CharacterScreen ChatMode
+        variable_length: Yes
+        length_size: 4
+      0x0318:
+        title: CharacterScreen SetPlayerEntity
+        variable_length: Yes
+        length_size: 4
+      0x0319:
+        title: CharacterScreen TimeOfDay
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x031a:
+        title: CharacterScreen EntitySync
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x031b:
+        title: CharacterScreen CompSync
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x031c:
+        title: CharacterScreen CreateEntity
+        variable_length: Yes
+        length_size: 4
+      0x031d:
+        title: CharacterScreen DeleteEntity
+        variable_length: Yes
+        length_size: 4
+      0x031e:
+        title: CharacterScreen Disconnect
+        variable_length: Yes
+        length_size: 4
+      0x031f:
+        title: CharacterScreen Notification
+        variable_length: Yes
+        length_size: 4
+      0x0320:
+        title: CharacterScreen UpdatePendingTrade
+        variable_length: Yes
+        length_size: 4
+      0x0321:
+        title: CharacterScreen FinishedTrade
+        variable_length: Yes
+        length_size: 4
+      0x0322:
+        title: CharacterScreen SiteEconomy
+        variable_length: Yes
+        length_size: 4
+      0x0323:
+        title: CharacterScreen MapMarker
+        variable_length: Yes
+        length_size: 4
+      0x0324:
+        title: CharacterScreen WeatherUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0325:
+        title: CharacterScreen LocalWindUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0326:
+        title: CharacterScreen SpectatePosition
+        variable_length: Yes
+        length_size: 4
+      0x0327:
+        title: CharacterScreen PluginData
+        variable_length: Yes
+        length_size: 4
+      0x0328:
+        title: CharacterScreen UpdateRecipes
+        variable_length: Yes
+        length_size: 4
+      0x0329:
+        title: CharacterScreen SetPlayerRole
+        variable_length: Yes
+        length_size: 4
+      0x032a:
+        title: CharacterScreen Gizmos
+        variable_length: Yes
+        length_size: 4
+      0x032b:
+        title: CharacterScreen QuestLog
+        variable_length: Yes
+        length_size: 4
+      0x032c:
+        title: CharacterScreen QuestGivers
+        variable_length: Yes
+        length_size: 4
+      0x032d:
+        title: CharacterScreen Pursuers
+        variable_length: Yes
+        length_size: 4
+      0x032e:
+        title: CharacterScreen Airships
+        variable_length: Yes
+        length_size: 4
+      0x0400:
+        title: InGame CharacterDataLoadResult
+        variable_length: Yes
+        length_size: 4
+      0x0401:
+        title: InGame CharacterListUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0402:
+        title: InGame CharacterActionError
+        variable_length: Yes
+        length_size: 4
+      0x0403:
+        title: InGame CharacterCreated
+        variable_length: Yes
+        length_size: 4
+      0x0404:
+        title: InGame CharacterEdited
+        variable_length: Yes
+        length_size: 4
+      0x0405:
+        title: InGame CharacterSuccess
+        variable_length: Yes
+        length_size: 4
+      0x0406:
+        title: InGame SpectatorSuccess
+        variable_length: Yes
+        length_size: 4
+      0x0407:
+        title: InGame GroupUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0408:
+        title: InGame Invite
+        variable_length: Yes
+        length_size: 4
+      0x0409:
+        title: InGame InvitePending
+        variable_length: Yes
+        length_size: 4
+      0x040a:
+        title: InGame GroupInventoryUpdate
+        variable_length: Yes
+        length_size: 4
+      0x040b:
+        title: InGame InviteComplete
+        variable_length: Yes
+        length_size: 4
+      0x040c:
+        title: InGame ExitInGameSuccess
+        variable_length: Yes
+        length_size: 4
+      0x040d:
+        title: InGame InventoryUpdate
+        variable_length: Yes
+        length_size: 4
+      0x040e:
+        title: InGame Dialogue
+        variable_length: Yes
+        length_size: 4
+      0x040f:
+        title: InGame SetViewDistance
+        variable_length: Yes
+        length_size: 4
+      0x0410:
+        title: InGame Outcomes
+        variable_length: Yes
+        length_size: 4
+      0x0411:
+        title: InGame Knockback
+        variable_length: Yes
+        length_size: 4
+      0x0412:
+        title: InGame TerrainChunkUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0413:
+        title: InGame LodZoneUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0414:
+        title: InGame TerrainBlockUpdates
+        variable_length: Yes
+        length_size: 4
+      0x0415:
+        title: InGame PlayerListUpdate
+        variable_length: Yes
+        length_size: 4
+      0x0416:
+        title: InGame ChatMsg
+        variable_length: Yes
+        length_size: 4
+      0x0417:
+        title: InGame ChatMode
+        variable_length: Yes
+        length_size: 4
+      0x0418:
+        title: InGame SetPlayerEntity
+        variable_length: Yes
+        length_size: 4
+      0x0419:
+        title: InGame TimeOfDay
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x041a:
+        title: InGame EntitySync
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x041b:
+        title: InGame CompSync
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x041c:
+        title: InGame CreateEntity
+        variable_length: Yes
+        length_size: 4
+      0x041d:
+        title: InGame DeleteEntity
+        variable_length: Yes
+        length_size: 4
+      0x041e:
+        title: InGame Disconnect
+        variable_length: Yes
+        length_size: 4
+      0x041f:
+        title: InGame Notification
+        variable_length: Yes
+        length_size: 4
+      0x0420:
+        title: InGame UpdatePendingTrade
+        variable_length: Yes
+        length_size: 4
+      0x0421:
+        title: InGame FinishedTrade
+        variable_length: Yes
+        length_size: 4
+      0x0422:
+        title: InGame SiteEconomy
+        variable_length: Yes
+        length_size: 4
+      0x0423:
+        title: InGame MapMarker
+        variable_length: Yes
+        length_size: 4
+      0x0424:
+        title: InGame WeatherUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0425:
+        title: InGame LocalWindUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0426:
+        title: InGame SpectatePosition
+        variable_length: Yes
+        length_size: 4
+      0x0427:
+        title: InGame PluginData
+        variable_length: Yes
+        length_size: 4
+      0x0428:
+        title: InGame UpdateRecipes
+        variable_length: Yes
+        length_size: 4
+      0x0429:
+        title: InGame SetPlayerRole
+        variable_length: Yes
+        length_size: 4
+      0x042a:
+        title: InGame Gizmos
+        variable_length: Yes
+        length_size: 4
+      0x042b:
+        title: InGame QuestLog
+        variable_length: Yes
+        length_size: 4
+      0x042c:
+        title: InGame QuestGivers
+        variable_length: Yes
+        length_size: 4
+      0x042d:
+        title: InGame Pursuers
+        variable_length: Yes
+        length_size: 4
+      0x042e:
+        title: InGame Airships
+        variable_length: Yes
+        length_size: 4
+      0x0500:
+        title: Terrain CharacterDataLoadResult
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0501:
+        title: Terrain CharacterListUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0502:
+        title: Terrain CharacterActionError
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0503:
+        title: Terrain CharacterCreated
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0504:
+        title: Terrain CharacterEdited
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0505:
+        title: Terrain CharacterSuccess
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0506:
+        title: Terrain SpectatorSuccess
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0507:
+        title: Terrain GroupUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0508:
+        title: Terrain Invite
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0509:
+        title: Terrain InvitePending
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050a:
+        title: Terrain GroupInventoryUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050b:
+        title: Terrain InviteComplete
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050c:
+        title: Terrain ExitInGameSuccess
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050d:
+        title: Terrain InventoryUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050e:
+        title: Terrain Dialogue
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x050f:
+        title: Terrain SetViewDistance
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0510:
+        title: Terrain Outcomes
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0511:
+        title: Terrain Knockback
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0512:
+        title: Terrain TerrainChunkUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0513:
+        title: Terrain LodZoneUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0514:
+        title: Terrain TerrainBlockUpdates
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0515:
+        title: Terrain PlayerListUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0516:
+        title: Terrain ChatMsg
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0517:
+        title: Terrain ChatMode
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0518:
+        title: Terrain SetPlayerEntity
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0519:
+        title: Terrain TimeOfDay
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x051a:
+        title: Terrain EntitySync
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x051b:
+        title: Terrain CompSync
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x051c:
+        title: Terrain CreateEntity
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x051d:
+        title: Terrain DeleteEntity
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x051e:
+        title: Terrain Disconnect
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x051f:
+        title: Terrain Notification
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0520:
+        title: Terrain UpdatePendingTrade
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0521:
+        title: Terrain FinishedTrade
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0522:
+        title: Terrain SiteEconomy
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0523:
+        title: Terrain MapMarker
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0524:
+        title: Terrain WeatherUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0525:
+        title: Terrain LocalWindUpdate
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0526:
+        title: Terrain SpectatePosition
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0527:
+        title: Terrain PluginData
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0528:
+        title: Terrain UpdateRecipes
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0529:
+        title: Terrain SetPlayerRole
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x052a:
+        title: Terrain Gizmos
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x052b:
+        title: Terrain QuestLog
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x052c:
+        title: Terrain QuestGivers
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x052d:
+        title: Terrain Pursuers
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x052e:
+        title: Terrain Airships
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0100:
+        title: Ping Ping
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0101:
+        title: Ping Pong
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0x0200:
+        title: Register (info, answer or init)
+        variable_length: Yes
+        length_size: 4
+      0xff00:
+        title: Handshake
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0xff01:
+        title: Open stream
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0xff02:
+        title: Close stream
+        variable_length: Yes
+        length_size: 4
+        display_message: No
+      0xff03:
+        title: Shutdown
+        variable_length: Yes
+        length_size: 4
+        display_message: No

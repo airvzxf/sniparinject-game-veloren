@@ -18,6 +18,7 @@ bincode = { version = "2", features = ["serde"] }
 bytes = "1"
 lz-fear = "0.2"
 serde = "1"
+sniparinject = "3.0.0"
 tokio = { version = "1.44", features = ["io-util", "macros", "net", "rt-multi-thread", "sync"] }
 vek = { version = "0.17", default-features = false }
 
