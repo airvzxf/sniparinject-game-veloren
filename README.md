@@ -130,4 +130,4 @@ change every `rev` in `Cargo.toml` to its commit, and the version in
 [game]: https://gitlab.com/airvzxf/veloren-nemesis
 [sniparinject]: https://github.com/airvzxf/sniparinject
 [video-image]: docs/images/video.jpg
-[video-link]: https://youtu.be/eOVZ6kJQiH8
+[video-link]: https://youtu.be/iZZuBZAbNMk
